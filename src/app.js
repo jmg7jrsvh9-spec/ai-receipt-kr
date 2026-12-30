@@ -1,4 +1,27 @@
-const $=id=>document.getElementById(id),brands=catalog(data),won=n=>n.toLocaleString('ko-KR')+'원';
+const $=id=>document.getElementById(id);
+async function chooseRankings(fallback,request=fetch){
+ if(location.protocol==='file:') return {...fallback,mode:'오프라인 저장본'};
+ try{
+   const res=await request('/api/genrank',{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(22000)});
+   const live=await res.json();
+   if(res.status===503 && live.error==='not_configured') return {...fallback,mode:'저장본 · API 키 미등록'};
+   if(!res.ok || !['api','cache'].includes(live.source) || !Array.isArray(live.cats) ||
+      live.cats.length!==12 || !live.cats.every((c,i)=>c.key===fallback.cats[i].key &&
+       c.week===live.week && c.brands?.length>0)) throw Error('incomplete');
+   return {...live,merges:fallback.merges,mode:live.source==='api'?'GenRank API 조회':'GenRank API 캐시'};
+ }catch{return {...fallback,mode:'저장본 · API 조회 불가'}}
+}
+chooseRankings(data).then(startReceipt);
+function startReceipt(data){
+ document.querySelectorAll('.origin').forEach(el=>el.textContent=data.mode);
+ document.querySelectorAll('.edition').forEach(el=>el.textContent=data.week);
+ for(const c of data.cats){
+   const row=node('div','','ref'),a=node('a',c.name+' ↗');
+   a.href='https://www.genrank.com/ko-kr/c/'+encodeURIComponent(c.key);
+   a.target='_blank';a.rel='noreferrer';
+   row.append(a,node('span',c.brands.length+' / '+c.total));$('refs').append(row);
+ }
+ const brands=catalog(data),won=n=>n.toLocaleString('ko-KR')+'원';
 const autoMatch=matcher(brands);
 let baseline=[],target=brands.has(norm('컴포즈커피'))?norm('컴포즈커피'):[...brands.keys()][0];
 let info={},items=[],skipped=0,limit=10,visible=30,demo=true,version=0;
@@ -178,8 +201,10 @@ $('share').onclick=()=>{
  print($('compare').hidden?'일치 비율':'확인 전                  확인 후',305,32);
  print(($('compare').hidden?'':before.ratio+'% → ')+after.ratio+'%',435,104,'M, sans-serif','#bd301e');
  print(data.cats.length+'개 분야 · '+threshold()+ ' · 외식 프랜차이즈 제외',553,35);
- print('측정 주 '+data.week+' 시작',635,32);
+ print('측정 주 '+data.week+' 시작',635,32);print(data.mode,695,26);
  print('출처: GenRank.com/ko-kr',758,36);print('AI 추천 순위는 품질·판매 순위가 아닙니다.',836,28);
  const a=node('a','PNG 저장','download');a.href=cv.toDataURL();a.download='AI-Receipt.png';box.append(cv,a);
 };
 load(sample,true);
+$('help').disabled=false;document.querySelector('main').removeAttribute('inert');
+}
