@@ -1,7 +1,7 @@
 <!doctype html><html lang="ko"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 영수증 · 화면 폭 검증</title>
-<style>body{background:#eee;font:16px system-ui;margin:0;text-align:center}button[aria-pressed=true]{background:#11584f;color:white}button{padding:10px;margin:4px}iframe{display:block;margin:auto;border:0;height:calc(100dvh - 88px)}output{display:block;padding:6px}</style>
+<style>body{background:#eee;font:16px system-ui;margin:0;text-align:center}button[aria-pressed=true]{background:#11584f;color:white}button{padding:10px;margin:4px}iframe{display:block;margin:auto;border:0;height:calc(100dvh - 154px)}output{display:block;padding:6px}</style>
 <nav><button>320</button><button>375</button><button>390</button><button>430</button></nav>
-<output></output><iframe title="AI 영수증" width="390" src="/"></iframe>
+<output></output><div id="audit"></div><button id="csv">가상 CP949 명세서 검사</button><br><iframe title="AI 영수증" width="390" src="/"></iframe>
 <script>
 const frame=document.querySelector('iframe'),out=document.querySelector('output');
 function read(){
@@ -11,6 +11,19 @@ function read(){
  if(desired!==frame.clientWidth){frame.width=desired;requestAnimationFrame(read);return}
  out.textContent='화면 '+doc.clientWidth+'px · 문서 '+doc.scrollWidth+'px · 가로 넘침 '+(doc.scrollWidth-doc.clientWidth)+'px';
 }
-frame.onload=()=>{new ResizeObserver(read).observe(frame.contentDocument.documentElement);read()};
-document.querySelectorAll('button').forEach(b=>b.onclick=()=>{document.querySelectorAll("button").forEach(el=>el.setAttribute("aria-pressed",String(el===b)));read()});
+function audit(){
+ const rows=frame.contentWindow.performance.getEntriesByType('resource');
+ const calls=rows.filter(r=>['fetch','xmlhttprequest','beacon'].includes(r.initiatorType));
+ const allowed=['/api/genrank','/api/genrank/questions'].map(s=>location.origin+s);
+ const unexpected=rows.filter(r=>!allowed.includes(r.name)&&!r.name.startsWith(location.origin+'/fonts/')&&!r.name.startsWith('data:'));
+ document.querySelector('#audit').textContent='요청 '+calls.length+'건 · 허용 경로 외 '+unexpected.length+'건 · '+calls.filter(r=>allowed.includes(r.name)).map(r=>new URL(r.name).pathname).join(' ');
+}
+document.querySelector('#csv').onclick=()=>{
+ const bytes=Uint8Array.from(atob('vcLAzrHdvtcsvcLAzsDPwNoswMy/67ChuM3BobjtLMfSus6ws7/5DQo0MjAwMCwyMDI2LjEyLjAzLLmrvcW75ywwMw0KNDAwMCwyMDI2LzEyLzE3LL26xbi59726LDAwDQo4NzAwLDIwMjYxMjIwLENVLDAw'),x=>x.charCodeAt(0));
+ const t=new DataTransfer();t.items.add(new File([bytes],'demo.csv',{type:'text/csv'}));
+ const input=frame.contentDocument.getElementById('file');
+ input.files=t.files;input.dispatchEvent(new Event('change'));
+};
+let auditTimer;frame.onload=()=>{clearInterval(auditTimer);auditTimer=setInterval(audit,900);new ResizeObserver(read).observe(frame.contentDocument.documentElement);read()};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll("button").forEach(el=>el.setAttribute("aria-pressed",String(el===b)));read()});
 </script></html>

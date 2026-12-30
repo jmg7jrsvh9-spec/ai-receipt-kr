@@ -125,3 +125,82 @@ test('client rejects corrupt table before using it for matching',async()=>{
  const selected=await choose(fallback,async()=>Response.json(body));
  assert.equal(selected.cats,fallback.cats);
 });
+
+import {questionFeed,reduceAnswers} from './genrank.mjs';
+const wk='2026-12-27';
+function result(slug,week_start=wk){
+ return {question:{slug,text:'질문 '+slug},week_start,models:[{model_id:'a',name:'A'},{model_id:'b',name:'B'}],
+ responses:[{status:'ok',model_id:'a',entities:[{id:'brand'}],response_text:'not copied'},
+ {status:'ok',model_id:'b',entities:[]},{status:'failed',model_id:'c',entities:[{id:'never'}]}]};
+}
+function feedEnv(){
+ const db=new Map(),env={GENRANK_API_KEY:randomUUID(),BUCKET:{
+  async get(k){const entry=db.get(k);return entry&&{etag:entry.etag,json:()=>JSON.parse(entry.body)}},
+  async put(k,body,{onlyIf}={}){
+   if(onlyIf&&db.get(k)?.etag!==onlyIf.etagMatches)return null;
+   const etag=randomUUID();db.set(k,{etag,body});return {etag};
+  }
+ }};
+ db.set('genrank/ko-v2.json',{etag:randomUUID(),body:JSON.stringify({until:1e12,ready:{week:wk}})});
+ const calls=[];
+ const req=async(u,o)=>{
+  assert.equal(o.headers.Authorization,'Bearer '+env.GENRANK_API_KEY);
+  const p=new URL(u),key=p.pathname.split('/')[4];calls.push(p);
+  if(p.pathname.endsWith('/results'))return Response.json({results:p.searchParams.get('slugs').split(',').map(x=>result(x)),missing:[]});
+  const offset=Number(p.searchParams.get('offset')),total=key===categories[0]?201:1;
+  return Response.json({category:{key},total,questions:Array.from({length:Math.min(200,total-offset)},(_,i)=>({slug:'q'+(offset+i),status:'active'}))});
+ };
+ return {env,calls,req,db};
+}
+test('question pagination 201 rows, duplicate categories, bulk results, cache and filters',async()=>{
+ const {env,req,calls}=feedEnv();
+ const value=await (await questionFeed(env,req,100)).json();
+ assert.equal(value.used,201);assert.equal(value.fields,12);assert.equal(value.links,201);
+ assert.ok(calls.some(u=>u.searchParams.get('offset')==='200'));
+ assert.equal(calls.filter(u=>u.pathname.endsWith('/results')).length,9);
+ assert.deepEqual(value.models,['A','B']);assert.ok(!JSON.stringify(value).includes('not copied'));
+ const report=await (await questionFeed(env,req,120,true)).json();
+ assert.equal(report.source,'cache');assert.equal(report.records,undefined);assert.equal(calls.length,22);
+});
+test('quota interruption resumes at same page after Retry-After',async()=>{
+ const {env,req,calls}=feedEnv();
+ const failed=await (await questionFeed(env,(u,o)=>calls.length===1?new Response('',{status:429,headers:{'Retry-After':'120'}}):req(u,o),0)).json();
+ assert.equal(failed.retryAfter,120);assert.equal(failed.listed,200);
+ assert.equal((await (await questionFeed(env,req,30000)).json()).source,'pending');
+ assert.equal((await (await questionFeed(env,req,121000)).json()).used,201);
+ assert.equal(calls.length,22);
+});
+test('last good questions survive expired cache, upstream failure and retry lock',async()=>{
+ const {env,req}=feedEnv();
+ await questionFeed(env,req,0);
+ for(const n of [86400001,86400002]){
+  const v=await (await questionFeed(env,async()=>{throw Error('connection')},n)).json();
+  assert.equal(v.source,'stale');assert.equal(v.used,201);
+ }
+});
+test('expired rankings preserve last good copy after runs failure',async()=>{
+ const {env,upstream}=setup();
+ const first=await (await rankings(env,upstream,0)).json();
+ const stale=await (await rankings(env,async()=>{throw Error()},22000000)).json();
+ assert.equal(stale.source,'stale');assert.deepEqual(stale.cats,first.cats);
+});
+test('weekly rollover invalidates questions before TTL',async()=>{
+ const {env,req,db}=feedEnv();await questionFeed(env,req,100);
+ const week='2027-01-03';
+ db.set('genrank/ko-v2.json',{etag:randomUUID(),body:JSON.stringify({until:1e12,ready:{week}})});
+ const v=await (await questionFeed(env,async(u,o)=>{
+  const r=await (await req(u,o)).json();
+  for(const q of r.results||[])q.week_start=week;
+  return Response.json(r);
+ },200)).json();
+ assert.equal(v.source,'api');assert.equal(v.week,week);assert.equal(v.used,201);
+});
+test('missing, wrong week, credential echo and unsupported proxy inputs',async()=>{
+ const {env}=feedEnv();
+ assert.deepEqual(reduceAnswers({results:[],missing:['x']},['x'],wk,env),[]);
+ assert.throws(()=>reduceAnswers({results:[result('x','2027-01-03')],missing:[]},['x'],wk,env));
+ const x=result('x');x.question.text=env.GENRANK_API_KEY;
+ assert.throws(()=>reduceAnswers({results:[x],missing:[]},['x'],wk,env));
+ assert.equal((await worker.fetch(new Request(url+'/questions?q=a'),env)).status,400);
+ assert.equal((await worker.fetch(new Request(url+'/questions',{method:'POST'}),env)).status,400);
+});

@@ -6,6 +6,10 @@ def read(path):
 def js(value):
     return json.dumps(value,ensure_ascii=False).replace('<',r'\u003c')
 fallback=json.loads(read('fallback.json'))
+for c in fallback['cats']:
+    for b in c['brands']:
+        b.pop('mentions',None)
+        b.pop('question',None)
 template=read('template.html')
 for marker,value in {'<!--SCOPE-->':'12개 분야','<!--WEEK-->':fallback['week'],
     '/*DATA*/':js(fallback),'/*SAMPLE*/':js(read('sample.csv')),

@@ -182,3 +182,28 @@ main:not(.empty) :is(.returnTip,.dataSource){display:none}
  #result{gap:10px}
  #study .diff{padding:14px 10px}
 }
+/* Place the primary finding before the detailed receipt, on every screen. */
+#feedStatus{font-size:12px;line-height:1.6;color:#4c605b}
+#headline{margin-top:18px;padding:22px;background:#123f39;color:#fffdf4;border-radius:14px;scroll-margin-top:10px;box-shadow:0 4px 0 #0c2925}
+#headline .overline{font-size:13px;font-weight:700;color:#abe7cb;letter-spacing:.02em;border-bottom:1px dashed #ffffff52;padding-bottom:10px}
+#headline .kicker{margin:15px 0 2px;font-size:16px;font-weight:650}
+#headline h2{font:700 clamp(26px,8vw,37px)/1.18 M,P,sans-serif;letter-spacing:-.05em;color:#fff5ce;margin:6px 0 14px}
+#headline strong{font:700 17px/1.4 P,sans-serif}
+#headline p,#headline a,#headline .line{color:#d1e6db;font-size:13px}
+#headline summary{font-size:14px;font-weight:650;text-decoration:underline;text-underline-offset:4px}
+#headline .go{background:#fbf5e6;color:#113c35;padding:13px 8px;width:100%;border-radius:7px;font-size:15px;margin-top:8px}
+.axis{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;font-size:13px;margin:13px 0;background:linear-gradient(#ffffff24,#ffffff24) bottom/100% 6px no-repeat}
+.axis i{grid-column:1/-1;height:6px;border-radius:3px;background:#9aedc6}
+.axis+.axis i{background:#ffc299}
+.subcard{border-top:1px dashed #ffffff70;padding:10px 0}
+#decision{scroll-margin-top:14px}
+.goalForm,.reviewGoal{margin-top:12px;background:#eeeade;padding:10px 14px;border-radius:10px}
+.reviewGoal{background:#dfeee6}
+.reviewGoal button{display:block}
+.goalForm select,.goalForm input{display:block;width:100%;min-height:48px;background:#fffef8;border:1px solid #999;border-radius:6px;padding:9px;color:#171717;font-size:16px}
+.goalForm input:read-only{background:#eeefe8}
+.goalForm summary{font-weight:700}
+#headline:empty,#feedStatus:empty{display:none}
+#headline .line{display:block}
+@media(max-width:375px){#headline{padding:16px}.axis{font-size:12px}}
+@media(min-width:960px){main:not(.empty) #study:not([hidden]){top:0;max-height:calc(100% - 10px);overflow:auto}}

@@ -1,7 +1,7 @@
 'use strict';
 const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[\s·]/g,'');
-const names=['가맹점명','가맹점','이용가맹점','이용가맹점명','사용처','상호명','상호','merchant'];
-const amounts=['금액','이용금액','결제금액','사용금액','승인금액','amount'];
+const names=['가맹점명','가맹점','이용가맹점','이용가맹점명','사용처','상호명','상호','merchant','거래처','거래내용','받는분','이용하신가맹점','가맹점(이용처)','적요'];
+const amounts=['금액','이용금액','결제금액','사용금액','승인금액','amount','출금액','출금금액','찾으신금액','출금','거래금액','이용금액(krw)'];
 const headerKey=s=>norm(s).replace(/\(원\)$/,'');
 function locateHeader(lines){
  for(let i=0;i<Math.min(50,lines.length);i++){
@@ -15,7 +15,8 @@ function locateHeader(lines){
 // Compile column roles once per file. Free text never supplies a status flag.
 function statementSchema(head){
  function required(keys){
-   const found=head.flatMap((k,i)=>keys.includes(k)?[i]:[]);
+   let found=head.flatMap((k,i)=>keys.includes(k)?[i]:[]);
+   if(keys===names&&found.length>1)found=found.filter(i=>!['적요','거래내용'].includes(head[i]));
    if(found.length!==1)throw Error('가맹점명과 이용금액 열을 각각 하나씩 넣어 주세요.');
    return found[0];
  }
@@ -157,6 +158,10 @@ function parseCSV(raw){
  if(quoted||!rows.length||rows.length>2101)throw Error('빈 파일, 닫히지 않은 따옴표 또는 2,000건 초과입니다.');
  const head=rows.shift().map(headerKey);
  const schema=statementSchema(head),{name,amount}=schema;
+ const seen=new Set(),duplicates=[],installments=[];
+ const bank=['출금액','출금금액','찾으신금액','출금'].includes(head[amount]);
+ const credit=head.findIndex(x=>['입금금액','입금액','입금','맡기신금액'].includes(x));
+ const plan=head.findIndex(x=>/할부|결제방법|이용구분/.test(x));
  const items=[],excluded=[],review=[];let skipped=0,totals=0,cancelled=0;
  // Collect potential counterparts in either order. Never deduct a pair.
  const positives=new Map(), reversals=[];
@@ -165,6 +170,7 @@ function parseCSV(raw){
    if(label){totals++;excluded.push((i+2+start)+'행 · '+label.slice(0,60));return}
    if(r.length===head.length&&r.every((x,j)=>headerKey(x)===head[j]))return;
    if(items.length+skipped>=2000)throw Error('2,000건을 초과했습니다.');
+   if(bank&&r.length===head.length&&credit>=0&&/^[0-9,]+$/.test(r[credit])&&Number(r[credit].replaceAll(',',''))>0&&['','0','-'].includes(r[amount])){skipped++;return}
    if(r.length!==head.length||!r[name]||r[name].length>100)throw Error((i+2+start)+'행의 열 수 또는 가맹점명을 확인하세요.');
    let a=r[amount].replace(/^₩|원$/g,'').trim();
    if(!/^-?(?:\d+|\d{1,3}(,\d{3})+)$/.test(a))throw Error((i+2+start)+'행은 원화 정수로 입력하세요. 쉼표 포함 금액은 따옴표로 묶어 주세요.');
@@ -177,11 +183,15 @@ function parseCSV(raw){
    if(cancel)reversals.push({key,line});
    else if(cost>0&&!positives.has(key))positives.set(key,line);
    if(cost<=0||cancel){skipped++;if(cancel)cancelled++;return}
+   const fingerprint=JSON.stringify(r);
+   if(seen.has(fingerprint))duplicates.push(line);
+   seen.add(fingerprint);
+   if(plan>=0&&/할부|[1-9]/.test(r[plan])&&!/일시불|^0+개월$/.test(r[plan]))installments.push(line);
    items.push({name:r[name],cost});
  });
  if(!items.length)throw Error('계산할 양수 결제 건이 없습니다.');
  const pairs=reversals.filter(x=>positives.has(x.key)).map(x=>[positives.get(x.key),x.line]);
- return {items,excluded,review,pairs,skipped,totals,cancelled,prelude:start};
+ return {items,excluded,duplicates,installments,review,pairs,skipped,totals,cancelled,prelude:start};
 }
 function catalog(data){
  const byName=new Map();
@@ -281,14 +291,12 @@ if(typeof module!=='undefined')module.exports.overlapCurve=overlapCurve;
 // The question archive and the live category table have independent dates.
 // Join by entity ID, union positive mentions, and count a charge once per service.
 function mentionStudy(rows, db, archive) {
- const panel=new Set(), index=new Map();
- for(const category of archive.cats)for(const b of category.brands){
-   if(!b.mentions || !b.question)continue;
-   const sources=Object.entries(b.mentions).filter(([,v])=>v>0).map(([name])=>name);
-   if(!sources.length)continue;
-   sources.forEach(name=>panel.add(name));
-   if(!index.has(b.id))index.set(b.id,[]);
-   index.get(b.id).push({question:b.question,sources,slug:b.slug});
+ const panel=new Set(archive.models||[]), index=new Map();
+ for(const q of archive.records||[]){
+   for(const [id,sources] of q.hits){
+     if(!index.has(id))index.set(id,[]);
+     index.get(id).push({question:{slug:q.slug,text:q.text},sources,ok:q.ok});
+   }
  }
  const costByModel=new Map([...panel].map(name=>[name,0]));
  const groups=new Map();
@@ -297,7 +305,12 @@ function mentionStudy(rows, db, archive) {
    total+=row.cost;
    const b=db.get(row.match);if(!b)continue;
    if(!groups.has(row.match)){
-     const evidence=[...new Set(b.refs.map(r=>r.id))].flatMap(id=>index.get(id)||[]);
+     const merged=new Map();
+     for(const r of b.refs)for(const q of index.get(r.id)||[]){
+       const prior=merged.get(q.question.slug);
+       merged.set(q.question.slug,{...q,sources:[...new Set([...(prior?.sources||[]),...q.sources])]});
+     }
+     const evidence=[...merged.values()];
      groups.set(row.match,{name:b.name,cost:0,indices:[],evidence,sources:new Set(evidence.flatMap(q=>q.sources))});
    }
    const g=groups.get(row.match);
@@ -332,3 +345,33 @@ function reminder(date,uid,stamp){
   'DESCRIPTION:새 명세서와 지난번 기준을 비교하세요.','BEGIN:VALARM','ACTION:DISPLAY','TRIGGER;VALUE=DATE-TIME:'+fmt(d)+'T000000Z','DESCRIPTION:AI 영수증 비교하기','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{mentionStudy,compareServices,reminder});
+
+// Compare like-for-like questions. An unavailable model is never counted as a negative.
+function contrasts(study){
+ const findings=[];
+ for(const g of study.groups){
+  const names=study.models.map(m=>m.name);
+  let best=null;
+  for(const [i,a] of names.entries())for(const b of names.slice(i+1)){
+   const shared=g.evidence.filter(q=>q.ok.includes(a)&&q.ok.includes(b));
+   if(!shared.length)continue;
+   const count=n=>shared.filter(q=>q.sources.includes(n)).length;
+   const x=count(a),y=count(b),gap=Math.abs(x-y);
+   if(!best||gap>best.gap||gap===best.gap&&shared.length>best.shared.length)
+    best={a:x>=y?a:b,b:x>=y?b:a,x:Math.max(x,y),y:Math.min(x,y),shared,gap};
+  }
+  if(best)findings.push({...best,g,portion:Math.round(1000*g.cost/study.total)/10});
+ }
+ return findings.sort((a,b)=>Number(!!b.gap)-Number(!!a.gap)||b.g.cost-a.g.cost||b.gap-a.gap);
+}
+const choices=['유지','줄이기','대체하기','관찰하기'];
+function makeGoal(day,kind,amount,target){
+ if(!choices.includes(kind)||!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(target)||target<0||target>amount||
+  (['줄이기','대체하기'].includes(kind)&&target>=amount)||!/^\d{4}-\d\d-\d\d$/.test(day))throw Error('이번 총액보다 작은 목표 금액을 입력하세요. 0원도 가능해요.');
+ return {day,kind,amount,target,done:null};
+}
+function checkGoal(goal,total,day){
+ const change=total-goal.amount;
+ return {due:day.slice(0,7)>goal.day.slice(0,7),change,rate:Math.round(change*1000/goal.amount)/10,remaining:total-goal.target};
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{contrasts,makeGoal,checkGoal});

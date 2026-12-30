@@ -313,29 +313,40 @@ test('손상된 기록과 허용하지 않은 순위는 거부',()=>{
  for(const v of [null,[],{}, {...base,rates:[1,2,101]},{...base,index:[['k','n',[],55]]}])assert.equal(restoreBase(v),null);
 });
 
+// Historical regression fixture, never sent to the browser.
+function oldPanel(cats){
+ const models=new Set(),records=[];
+ for(const c of cats)for(const b of c.brands)if(b.mentions&&b.question){
+  const sources=Object.keys(b.mentions).filter(n=>b.mentions[n]>0);
+  sources.forEach(n=>models.add(n));
+  records.push({...b.question,hits:[[b.id,sources]]});
+ }
+ return {models:[...models],records};
+}
+const fixture=oldPanel(JSON.parse(fs.readFileSync('fallback.json','utf8')).cats);
 const {mentionStudy,compareServices,reminder}=require('./logic.js');
 test('실제 보관 질문에서 서비스별 언급 금액과 공통 금액 재현',()=>{
- const s=mentionStudy(confirmed(),db,live);
+ const s=mentionStudy(confirmed(),db,fixture);
  assert.deepEqual(s.models.map(m=>m.cost),[78000,74000,74000,62000,62000,32000]);
  assert.equal(s.total,110000);assert.equal(s.common,20000);assert.equal(s.covered,78000);
  assert.equal(s.groups.length,5);
 });
 test('서비스별 차이의 근거는 중복 없는 무신사와 스타벅스 결제',()=>{
- const s=mentionStudy(confirmed(),db,live),p=compareServices(s,'Google AI Overviews','Claude Haiku 5.5');
+ const s=mentionStudy(confirmed(),db,fixture),p=compareServices(s,'Google AI Overviews','Claude Haiku 5.5');
  assert.equal(p.delta,46000);assert.deepEqual(p.first.map(g=>g.name),['무신사','스타벅스']);
  assert.equal(compareServices(s,'Claude Haiku 5.5','Google AI Overviews').delta,-46000);
 });
 test('동일 ID가 여러 질문에 있어도 같은 서비스 내 중복 합산 금지',()=>{
  const x={id:'a',mentions:{X:1},question:{slug:'q'}};
- const s=mentionStudy([{match:'a',cost:800}],new Map([['a',{name:'A',refs:[{id:'a'},{id:'a'}]}]]),{cats:[{brands:[x,x]}]});
+ const s=mentionStudy([{match:'a',cost:800}],new Map([['a',{name:'A',refs:[{id:'a'},{id:'a'}]}]]),oldPanel([{brands:[x,x]}]));
  assert.equal(s.models[0].cost,800);assert.equal(s.common,800);
 });
 test('공개 ID가 달라지면 상호가 같아도 언급으로 단정하지 않음',()=>{
  const changed=catalog(live);changed.get('무신사').refs[0].id='unrelated';
- assert.equal(mentionStudy([{match:'무신사',cost:500}],changed,live).covered,0);
+ assert.equal(mentionStudy([{match:'무신사',cost:500}],changed,fixture).covered,0);
 });
 test('자료 없는 결제는 대조 가능 금액에서 제외하고 전체에 유지',()=>{
- const s=mentionStudy([{match:'',cost:100}],db,live);
+ const s=mentionStudy([{match:'',cost:100}],db,fixture);
  assert.equal(s.total,100);assert.equal(s.covered,0);assert.equal(s.common,0);
 });
 test('일정에 명세서·브랜드가 없고 연말과 윤일 처리',()=>{
@@ -349,7 +360,7 @@ test('일정에 명세서·브랜드가 없고 연말과 윤일 처리',()=>{
 test('새 발견에서 반복 결제의 실제 행과 질문을 추적한다',()=>{
  const rows=confirmed(),i=rows.findIndex(row=>row.name==='무신사');
  rows.push({...rows[i],cost:3000});
- const s=mentionStudy(rows,db,live),p=compareServices(s,'Google AI Overviews','Claude Haiku 5.5');
+ const s=mentionStudy(rows,db,fixture),p=compareServices(s,'Google AI Overviews','Claude Haiku 5.5');
  assert.deepEqual(p.first[0].indices,[i,rows.length-1]);
  assert.equal(p.delta,49000);
  assert.ok(p.first[0].evidence.some(e=>e.question.slug==='ecommerce-best-general'&&e.sources.includes('Google AI Overviews')));
@@ -359,4 +370,77 @@ test('선택일 오전 9시 한국 시각 알림에는 거래 정보가 없다',
  const value=reminder('2027-01-01','test',new Date());
  assert.match(value,/BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER;VALUE=DATE-TIME:20270101T000000Z/);
  assert.ok(!value.includes('무신사'));
+});
+const {contrasts,makeGoal,checkGoal}=require('./logic.js');
+test('공통 응답만 비교, 실패 모델과 다른 질문 및 중복 ID 배제',()=>{
+ const f={models:['A','B','C'],records:[
+ {slug:'q1',text:'질문1',hits:[['x',['A']],['y',['B']]],ok:['A','B']},
+ {slug:'q2',text:'질문2',hits:[['x',['A']]],ok:['A','B']},
+ {slug:'q3',text:'질문3',hits:[['x',['A']]],ok:['A']} ]};
+ const study=mentionStudy([{cost:300,match:'X'},{cost:200,match:''}],new Map([['X',{refs:[{id:'x'},{id:'y'}],name:'X'}]]),f);
+ const [c]=contrasts(study);assert.deepEqual([c.a,c.b,c.x,c.y,c.portion,c.shared.length],['A','B',2,1,60,2]);
+});
+for(const kind of ['유지','줄이기','대체하기','관찰하기'])test('소비 결정과 다음 해 비교 '+kind,()=>{
+ const target=['유지','관찰하기'].includes(kind)?10000:8500;
+ const g=makeGoal('2026-12-31',kind,10000,target);
+ assert.equal(checkGoal(g,7000,'2026-12-31').due,false);
+ assert.deepEqual(checkGoal(g,7000,'2027-01-01'),{change:-3000,rate:-30,remaining:7000-target,due:true});
+ assert.deepEqual(Object.keys(g),['day','kind','amount','target','done']);
+});
+test('잘못된 목표 금액 거부',()=>{
+ for(const n of [-1,10000,10001,NaN,0.5])assert.throws(()=>makeGoal('2026-12-31','줄이기',10000,n));
+});
+for(const [name,csv,sum] of [
+ ['카드 A · BOM · 일자 · 쉼표','\uFEFF이용일,가맹점명,이용금액(원)\r\n2026-12-01,테스트,"12,500"',12500],
+ ['카드 B · 탭 · 열 순서','승인금액\t승인일자\t이용가맹점명\n1000\t20261201\tCU',1000],
+ ['카드 C · 따옴표 · 영문','date,amount,merchant\n12/02/2026,5300,"Shop, Branch"',5300],
+ ['은행 A · 입금 제외','거래일자,거래처,출금액,입금액\n2026.12.01,CU,2500,\n2026.12.02,입금,,35000',2500],
+ ['은행 B · 적요','적요,찾으신금액,맡기신금액\n가게,700,0\n급여,0,10000',700],
+ ['카드 D · 환불·취소','상태,결제금액,상호명\n정상,1300,CU\n취소,1300,CU\n환불,500,가게',1300]
+])test(name,()=>assert.equal(parseCSV(csv).items.reduce((n,x)=>n+x.cost,0),sum));
+test('반복 결제는 유지하고 할부와 동일 행을 표시',()=>{
+ const r=parseCSV('이용일자,상호,금액,할부개월\n12/31,A,300,03\n12/31,A,300,03');
+ assert.deepEqual(r.duplicates,[3]);assert.deepEqual(r.installments,[2,3]);assert.equal(r.items.length,2);
+});
+test('빈 이름 및 금액 차단',()=>{
+ for(const row of [',100','CU,'])assert.throws(()=>parseCSV('상호,금액\n'+row));
+});
+test('실제 브라우저 디코더로 CP949와 UTF-8 동일 금액 확인',async()=>{
+ const decode=vm.runInThisContext('('+fs.readFileSync('app.js','utf8').split('async function decodeStatement')[1].split("$('file').onchange")[0].replace(/^/,'async function decodeStatement')+')');
+ const bytes=Buffer.from(fs.readFileSync('mobile.html','utf8').match(/atob\('([^']+)'/)[1],'base64');
+ for(const b of [bytes,Buffer.from(new TextDecoder('euc-kr').decode(bytes))]){
+  const parsed=parseCSV(await decode(new Blob([b])));
+  assert.equal(parsed.items[0].name,'무신사');assert.equal(parsed.items.reduce((n,x)=>n+x.cost,0),54700);
+ }
+});
+test('결제 요청 경로 고정 · 전송 수단 점검 · 8문항 저장본 제외',()=>{
+ const app=fs.readFileSync('app.js','utf8');
+ assert.deepEqual([...app.matchAll(/(?:request|fetch)\('([^']+)'/g)].map(m=>m[1]),['/api/genrank','/api/genrank/questions']);
+ assert.doesNotMatch(app,/sendBeacon|XMLHttpRequest|WebSocket|\bbody\s*:/);
+ assert.ok(live.cats.every(c=>c.brands.every(b=>!b.question&&!b.mentions)));
+});
+test('다음 달 결정 UI · 실행 기록 저장과 재표시, 목표 초과액 분리',()=>{
+ const source=fs.readFileSync('app.js','utf8');
+ const ui=source.slice(source.indexOf('function readGoal'),source.indexOf('function drawStudy'));
+ const nodes=[];
+ function node(tag,textContent=''){
+  const e={tag,textContent,append(){},replaceChildren(){},setAttribute(){}};
+  nodes.push(e);return e;
+ }
+ const ids={decision:node('section'),returning:node('div')};
+ let record=JSON.stringify(makeGoal('2026-12-31','줄이기',54700,45000));
+ const draw=vm.runInNewContext(ui+';drawDecision',{
+  makeGoal,checkGoal,goalKey:'test',localStorage:{getItem:()=>record,setItem:(k,v)=>{record=v}},
+  demo:false,locked:()=>false,dayKST:()=>'2027-01-31',items:[{name:'test',cost:47000}],$:(id)=>ids[id],
+  won:n=>n+'원',choices:['유지','줄이기','대체하기','관찰하기'],node,calendarButton:()=>node('button'),
+  action:(label,fn)=>Object.assign(node('button',label),{onclick:fn})
+ });
+ draw();
+ assert.ok(nodes.some(n=>n.textContent.includes('초과 2000원')));
+ nodes.find(n=>n.textContent==='실행함').onclick();
+ assert.equal(JSON.parse(record).done,true);
+ assert.ok(nodes.some(n=>n.textContent==='직접 기록 · 실행함'));
+ assert.ok(!record.includes('test'));
+ nodes.find(n=>n.textContent==='실행하지 않음').onclick();
+ assert.equal(JSON.parse(record).done,false);
 });

@@ -16,7 +16,7 @@ with sync_playwright() as p:
   tab.fill('[aria-label="가맹점명"]','무신사')
   tab.fill('[aria-label="금액 (원)"]','42000')
   tab.click('#analyze')
-  assert tab.is_visible('#study .diff') and tab.locator('#study .diff a[href*="/q/"]').count()
+  assert tab.is_visible('#headline') and '오프라인' in tab.inner_text('#feedStatus')
   tab.goto(Path(filename).resolve().as_uri()+'?example=1')
   assert result()=='78,000원' and '70.9%' in tab.inner_text('#compare')
   tab.wait_for_timeout(1000);tab.screenshot(path='/tmp/after%d.png'%width)
