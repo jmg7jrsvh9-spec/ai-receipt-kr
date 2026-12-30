@@ -179,7 +179,7 @@ $('share').onclick=()=>{
  print(($('compare').hidden?'':before.ratio+'% → ')+after.ratio+'%',435,104,'M, sans-serif','#bd301e');
  print(data.cats.length+'개 분야 · '+threshold()+ ' · 외식 프랜차이즈 제외',553,35);
  print('측정 주 '+data.week+' 시작',635,32);
- print('출처  GenRank.com/ko-kr',758,36);print('AI 추천 순위는 품질·판매 순위가 아닙니다.',836,28);
+ print('출처: GenRank.com/ko-kr',758,36);print('AI 추천 순위는 품질·판매 순위가 아닙니다.',836,28);
  const a=node('a','PNG 저장','download');a.href=cv.toDataURL();a.download='AI-Receipt.png';box.append(cv,a);
 };
 load(sample,true);

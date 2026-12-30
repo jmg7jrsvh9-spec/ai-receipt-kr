@@ -75,7 +75,7 @@ dialog{padding:20px 25px;border:0;border-radius:10px;width:min(415px,94vw);max-h
 <div id="rows"></div><button id="more" hidden>다음 30건 보기</button></section>
 <section id="insight" class="cut"></section><section class="cut"><div class="row"><strong>순위 근거</strong><small>측정 주 2026-12-27</small></div>
 <p>분야별 수록 수 / 전체 순위 수 · 상품과 서비스 포함. 수록 범위 밖은 미확인으로 남아요.</p><p>동일 브랜드는 더 높은 순위로 한 번만 계산합니다. 메가커피 3·11위 → 3위, 테무 10·40위 → 10위.</p><div id="refs"><div class="ref"><a target="_blank" rel="noreferrer" href="https://www.genrank.com/ko-kr/c/services-retail-convenience">편의점 ↗</a><span>20 / 20</span></div><div class="ref"><a target="_blank" rel="noreferrer" href="https://www.genrank.com/ko-kr/c/services-food">음식 배달 및 밀키트 ↗</a><span>50 / 197</span></div><div class="ref"><a target="_blank" rel="noreferrer" href="https://www.genrank.com/ko-kr/c/software-ecommerce-shopping">쇼핑 앱 및 오픈마켓 ↗</a><span>50 / 222</span></div><div class="ref"><a target="_blank" rel="noreferrer" href="https://www.genrank.com/ko-kr/c/products-fashion-casual">캐주얼 의류 ↗</a><span>50 / 410</span></div><div class="ref"><a target="_blank" rel="noreferrer" href="https://www.genrank.com/ko-kr/c/products-beauty-makeup">메이크업 ↗</a><span>50 / 239</span></div><div class="ref"><a target="_blank" rel="noreferrer" href="https://www.genrank.com/ko-kr/c/products-beauty-derma">더마 및 트러블 케어 ↗</a><span>50 / 330</span></div><div class="ref"><a target="_blank" rel="noreferrer" href="https://www.genrank.com/ko-kr/c/services-retail-drugstores">드러그스토어 ↗</a><span>18 / 18</span></div><div class="ref"><a target="_blank" rel="noreferrer" href="https://www.genrank.com/ko-kr/c/services-retail-supermarkets">슈퍼마켓 ↗</a><span>50 / 75</span></div><div class="ref"><a target="_blank" rel="noreferrer" href="https://www.genrank.com/ko-kr/c/services-retail-variety">100엔숍 및 잡화점 ↗</a><span>50 / 79</span></div><div class="ref"><a target="_blank" rel="noreferrer" href="https://www.genrank.com/ko-kr/c/products-home">홈 및 리빙 ↗</a><span>50 / 8531</span></div><div class="ref"><a target="_blank" rel="noreferrer" href="https://www.genrank.com/ko-kr/c/places-cafes">카페 및 베이커리 ↗</a><span>50 / 346</span></div><div class="ref"><a target="_blank" rel="noreferrer" href="https://www.genrank.com/ko-kr/c/products-food-instant">라면 및 간편식 ↗</a><span>50 / 408</span></div></div>
-<p>출처 <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noreferrer">GenRank.com ↗</a> · API v2 저장본</p>
+<p>출처: <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noreferrer">GenRank.com ↗</a> · API v2 저장본</p>
 <p>AI 추천 순위는 품질·판매 순위가 아닙니다.</p></section>
 <p>공유 시 금액·상호·거래 내역은 항상 숨겨요.</p><button id="share">결과 이미지 미리보기 ↓</button>
 <button id="clear" class="line">내역 지우기</button>
@@ -474,7 +474,7 @@ $('share').onclick=()=>{
  print(($('compare').hidden?'':before.ratio+'% → ')+after.ratio+'%',435,104,'M, sans-serif','#bd301e');
  print(data.cats.length+'개 분야 · '+threshold()+ ' · 외식 프랜차이즈 제외',553,35);
  print('측정 주 '+data.week+' 시작',635,32);
- print('출처  GenRank.com/ko-kr',758,36);print('AI 추천 순위는 품질·판매 순위가 아닙니다.',836,28);
+ print('출처: GenRank.com/ko-kr',758,36);print('AI 추천 순위는 품질·판매 순위가 아닙니다.',836,28);
  const a=node('a','PNG 저장','download');a.href=cv.toDataURL();a.download='AI-Receipt.png';box.append(cv,a);
 };
 load(sample,true);

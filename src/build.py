@@ -47,7 +47,7 @@ for file in Path('fonts').glob('*.woff2'):
 licenses=''.join(readfile(f) for f in sorted(Path('fonts').glob('*.txt'),reverse=True))
 standalone=(template.replace('/*CSS*/',portable).replace('<!--META-->','')+'<!-- '+licenses.replace('--','—')+' -->')
 def page(route,title,desc,body):
-    out(route+'index.html',f'''<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>{esc(title)} | AI 영수증</title><meta name="description" content="{esc(desc)}">{meta(route,title,desc)}<style>{css.replace("fonts/","../../fonts/")}</style><main style="margin-top:45px"><article><a href="../../index.html">← AI 영수증</a><h1>{esc(title)}</h1><p>{esc(desc)}</p>{body}<section class="cut">측정 주 {data["week"]} 시작 · 출처 GenRank.com<p>AI 추천 순위는 품질·판매 순위가 아닙니다.</p></section></article></main></html>''')
+    out(route+'index.html',f'''<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>{esc(title)} | AI 영수증</title><meta name="description" content="{esc(desc)}">{meta(route,title,desc)}<style>{css.replace("fonts/","../../fonts/")}</style><main style="margin-top:45px"><article><a href="../../index.html">← AI 영수증</a><h1>{esc(title)}</h1><p>{esc(desc)}</p>{body}<section class="cut">측정 주 {data["week"]} 시작 · 출처: GenRank.com<p>AI 추천 순위는 품질·판매 순위가 아닙니다.</p></section></article></main></html>''')
 index=''
 def slugify(s):
     return re.sub('[^a-zA-Z0-9가-힣_-]','-',s)[:50]+'-'+hashlib.sha256(s.encode()).hexdigest()[:8]
