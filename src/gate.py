@@ -33,7 +33,7 @@ with sync_playwright() as p:
    t.keyboard.press('Escape')
    upload('risk',"document.querySelector('#riskText').textContent.includes('6건')")
    assert t.is_disabled('#share')
-   t.click('#reset');assert t.is_enabled('#share') and t.is_hidden('#risk')
+   t.click('#reset');assert t.is_hidden('#results') and t.is_hidden('#risk')
    print('PASS',f,w,h,'date/unknown/pair/sticky/block/PNG/relock/reset',flush=True)
    t.close()
  b.close()

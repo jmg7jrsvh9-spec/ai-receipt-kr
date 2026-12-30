@@ -13,8 +13,8 @@ with sync_playwright() as p:
     t.wait_for_timeout(460)
     assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
     pics.append(Image.open(io.BytesIO(t.screenshot())).convert('RGB').resize((420,909),Image.Resampling.LANCZOS))
- shot();shot('#result')
- t.tap('#quick');t.wait_for_timeout(900);shot('#compare')
+ shot();t.set_input_files('#file','sample.csv');shot('#result')
+ t.goto(Path('site/index.html').resolve().as_uri()+'?example=1');t.wait_for_timeout(900);shot('#compare')
  t.tap('#top3');shot('#compare');t.tap('#top10')
  t.set_input_files('#file','review033.csv');t.locator('.entry',has_text='양재점').wait_for();shot('#rows')
  for i,brand in enumerate(['이마트 에브리데이','이마트트레이더스','롯데마트','홈플러스','노브랜드','Costco']):
@@ -27,7 +27,7 @@ with sync_playwright() as p:
  t.set_input_files('#file','review036-pair.csv');t.locator('#risk').wait_for()
  assert t.is_disabled('#share')
  t.evaluate('window.scrollBy(0,-100)');shot()
- t.tap('#reset');t.tap('#quick');t.wait_for_timeout(1000);t.tap('#share');shot()
+ t.tap('#reset');t.goto(Path('site/index.html').resolve().as_uri()+'?example=1');t.wait_for_timeout(1000);t.tap('#share');shot()
  with t.expect_download() as d:t.tap('a.download')
  assert d.value.path().read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
  t.tap('#close');t.tap('#clear');assert t.inner_text('#result b')=='0원';shot('#result')

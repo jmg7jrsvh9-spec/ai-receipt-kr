@@ -288,21 +288,21 @@ function mentionStudy(rows, db, archive) {
    if(!sources.length)continue;
    sources.forEach(name=>panel.add(name));
    if(!index.has(b.id))index.set(b.id,[]);
-   index.get(b.id).push({question:b.question,sources});
+   index.get(b.id).push({question:b.question,sources,slug:b.slug});
  }
  const costByModel=new Map([...panel].map(name=>[name,0]));
  const groups=new Map();
  let covered=0,total=0,common=0;
- for(const row of rows){
+ for(const [i,row] of rows.entries()){
    total+=row.cost;
    const b=db.get(row.match);if(!b)continue;
    if(!groups.has(row.match)){
      const evidence=[...new Set(b.refs.map(r=>r.id))].flatMap(id=>index.get(id)||[]);
-     groups.set(row.match,{name:b.name,cost:0,evidence,sources:new Set(evidence.flatMap(q=>q.sources))});
+     groups.set(row.match,{name:b.name,cost:0,indices:[],evidence,sources:new Set(evidence.flatMap(q=>q.sources))});
    }
    const g=groups.get(row.match);
    if(!g.sources.size)continue;
-   g.cost+=row.cost;covered+=row.cost;
+   g.indices.push(i);g.cost+=row.cost;covered+=row.cost;
    if(g.sources.size===panel.size)common+=row.cost;
    for(const name of g.sources)costByModel.set(name,costByModel.get(name)+row.cost);
  }
@@ -329,6 +329,6 @@ function reminder(date,uid,stamp){
   'DTSTAMP:'+stamp.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',
   'DTSTART;VALUE=DATE:'+fmt(d),'DTEND;VALUE=DATE:'+fmt(new Date(+d+86400000)),
   'SUMMARY:AI 영수증 비교하기','URL:https://ai-receipt-kr.daintycurlew64.chatgpt.site/',
-  'DESCRIPTION:새 명세서와 지난번 기준을 비교하세요.','END:VEVENT','END:VCALENDAR',''].join('\r\n');
+  'DESCRIPTION:새 명세서와 지난번 기준을 비교하세요.','BEGIN:VALARM','ACTION:DISPLAY','TRIGGER;VALUE=DATE-TIME:'+fmt(d)+'T000000Z','DESCRIPTION:AI 영수증 비교하기','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{mentionStudy,compareServices,reminder});

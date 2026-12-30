@@ -12,8 +12,13 @@ with sync_playwright() as p:
   tab.screenshot(path='/tmp/view%d.png'%width)
   assert tab.evaluate('document.documentElement.scrollWidth<=innerWidth')
   def result():return tab.locator('#result b').inner_text()
-  assert result()=='71,200원',result()
-  tab.click('#quick');assert result()=='78,000원' and '70.9%' in tab.inner_text('#compare')
+  assert tab.is_hidden('#results') and tab.is_visible('#analyze')
+  tab.fill('[aria-label="가맹점명"]','무신사')
+  tab.fill('[aria-label="금액 (원)"]','42000')
+  tab.click('#analyze')
+  assert tab.is_visible('#study .diff') and tab.locator('#study .diff a[href*="/q/"]').count()
+  tab.goto(Path(filename).resolve().as_uri()+'?example=1')
+  assert result()=='78,000원' and '70.9%' in tab.inner_text('#compare')
   tab.wait_for_timeout(1000);tab.screenshot(path='/tmp/after%d.png'%width)
   tab.click('#compare button');assert result()=='71,200원'
   tab.click('#review');tab.locator('.option',has_text='컴포즈커피').first.click()
@@ -29,7 +34,7 @@ with sync_playwright() as p:
   tab.set_input_files('#file',dict(name='broken.csv',mimeType='text/csv',buffer=b'bad,format'))
   tab.wait_for_selector('#error');assert result()=='1,200원'
   tab.click('#clear');assert result()=='0원' and '<test>' not in tab.inner_text('body')
-  tab.click('#reset');assert result()=='71,200원'
+  tab.click('#reset');assert tab.is_hidden('#results');tab.set_input_files('#file','sample.csv');tab.locator('.entry').first.wait_for();assert result()=='71,200원'
   tab.set_input_files('#file',dict(name='batch.csv',mimeType='text/csv',buffer='안내문\n가맹점명,이용금액\n스타벅스코리아,5000\n씨유 역삼점,2000\n투썸플레이스,4000\n결제대행,1000\n결제대행,3000\n쿠팡이츠,2500\n취소분,-500\n합계,17500'.encode()))
   tab.locator('#notes').filter(has_text='합계행 제외 1건').wait_for()
   assert result()=='11,500원',result()
@@ -94,7 +99,7 @@ with sync_playwright() as p:
   for key in ('columns','count','boolean','status'):
    tab.click('#reset')
    tab.set_input_files('#file','review035-'+key+'.csv')
-   tab.locator('#type').filter(has_text='PRIVATE').wait_for()
+   tab.locator('.entry').first.wait_for()
    if key in ('columns','count'):
     assert result()=='3,000원' and '30%' in tab.inner_text('#result') and '10,000원' in tab.inner_text('#detail')
     assert '합계행 제외 1건' in tab.inner_text('#notes')

@@ -346,3 +346,17 @@ test('일정에 명세서·브랜드가 없고 연말과 윤일 처리',()=>{
  assert.throws(()=>reminder('2027-02-29','uid-2',date));
  assert.throws(()=>reminder('2027-03-01','x\nX:bad',date));
 });
+test('새 발견에서 반복 결제의 실제 행과 질문을 추적한다',()=>{
+ const rows=confirmed(),i=rows.findIndex(row=>row.name==='무신사');
+ rows.push({...rows[i],cost:3000});
+ const s=mentionStudy(rows,db,live),p=compareServices(s,'Google AI Overviews','Claude Haiku 5.5');
+ assert.deepEqual(p.first[0].indices,[i,rows.length-1]);
+ assert.equal(p.delta,49000);
+ assert.ok(p.first[0].evidence.some(e=>e.question.slug==='ecommerce-best-general'&&e.sources.includes('Google AI Overviews')));
+ for(const g of s.groups)assert.equal(g.cost,g.indices.reduce((n,j)=>n+rows[j].cost,0));
+});
+test('선택일 오전 9시 한국 시각 알림에는 거래 정보가 없다',()=>{
+ const value=reminder('2027-01-01','test',new Date());
+ assert.match(value,/BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER;VALUE=DATE-TIME:20270101T000000Z/);
+ assert.ok(!value.includes('무신사'));
+});

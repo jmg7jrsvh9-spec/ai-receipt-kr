@@ -27,7 +27,6 @@ dialog{padding:20px 25px;border:0;border-radius:10px;width:min(415px,94vw);max-h
 .bulk{display:flex;align-items:center;gap:9px;font-weight:700;cursor:pointer;padding:8px 0}
 .bulk input{width:20px;height:20px;margin:0;accent-color:#bd301e}
 #notes p{font-size:13px}#notes .red{background:#f6e6dc;padding:10px;border-radius:5px}
-#quick{background:var(--red);color:white;border-radius:6px;width:100%;padding:14px;margin-bottom:9px}
 #compare:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;margin:10px 0 20px;border-block:1px dashed;padding:16px 0}
 #compare div{padding:11px 0 17px;background:#eae5db;clip-path:polygon(0 0,100% 0,100% 100%,90% 94%,80% 100%,70% 94%,60% 100%,50% 94%,40% 100%,30% 94%,20% 100%,10% 94%,0 100%)}
 #compare div+div{background:#f8ddd1;color:var(--red)}
@@ -127,3 +126,59 @@ dialog{padding:20px 25px;border:0;border-radius:10px;width:min(415px,94vw);max-h
 #study .forward{min-height:42px}
 #receiptNav a:focus-visible,.picks select:focus-visible,input:focus-visible{outline:3px solid #aa3822;outline-offset:3px}
 @media(min-width:960px){#study:not([hidden]){max-height:none}#study .band{min-width:0}.band span{min-width:0}}
+main.empty{width:min(464px,92vw);padding:0}
+#manualForm{margin:18px 0 0}
+.fields{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 44px;gap:6px;margin:8px 0 0}
+.fields input{background:#fffefa;border:1px solid #97958c;border-radius:7px;padding:0 10px;width:100%;height:50px;color:#171717}
+.fields input::placeholder{color:#68675f}
+.fields input[inputmode]{text-align:right;font-variant-numeric:tabular-nums}
+.fields button{color:#716a5f;background:#eeeae0;border-radius:7px}
+.fields:only-child{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.fields:only-child button{display:none}
+#add,#reset,#format,.line,.tog button,#receiptNav a,#close,#help,summary,.sourceLink,.original{min-height:44px;align-content:center;cursor:pointer;touch-action:manipulation}
+#add{font-size:14px;color:#11584f}
+#invalid:empty{display:none}
+#analyze{display:block;width:100%;background:#ba321f;color:white;min-height:54px;font-size:17px;font-weight:750;border-radius:8px;box-shadow:0 3px 0 #812314}
+#analyze:active{transform:translateY(2px);box-shadow:none}
+button:disabled{opacity:.65;cursor:wait}
+#upload{display:flex;align-items:center;justify-content:center;gap:22px;margin:9px 0 0}
+#open{background:none;color:#1d2825;font-size:14px;padding:0;width:auto;min-height:44px}
+.privacy,.dataSource{font-size:13px;text-align:center;line-height:1.6;margin:4px 0 14px}
+.returnTip{background:#e1eee8;padding:15px 17px;color:#124f46;border-radius:8px;margin:17px 0}
+.returnTip p{color:#315950;font-size:14px;margin-bottom:0}
+main:not(.empty) :is(.returnTip,.dataSource){display:none}
+#results,details,#period{scroll-margin-top:14px}
+#receiptNav{flex-wrap:wrap}
+#study .diff{max-height:none;overflow:visible;border-radius:0 10px 10px 0}
+.diff .eyebrow{margin-bottom:8px}
+#study .diff .exclusive{font-weight:700;border-top:1px dashed #93aaa1;margin:14px 0 4px;padding-top:12px}
+.diff .evidence{background:#fffdf7;padding:12px 14px;border:0;border-radius:7px;margin-top:8px}
+.original,.evidence .line{display:block;color:#105951;text-underline-offset:4px;font-size:14px;text-align:left;padding:9px 0}
+.sources{display:flex;flex-wrap:wrap;gap:0 14px}
+.sources a,.evidence .sources a{font-size:13px;padding:5px 0}
+#study .services summary{list-style:none;padding:4px 0;min-height:48px}
+.services summary::-webkit-details-marker{display:none}
+.services details[open] summary{color:#11584f}
+#study .band{margin:0}
+#study .evidence details,#study .services details{max-height:none;overflow:visible}
+.picks select,dialog input{font-size:16px;min-height:48px}
+.picks{grid-template-columns:1fr;gap:6px}
+.picks>span{display:none}
+.basis summary,#refs summary{color:#165b52;font-size:14px;font-weight:600}
+#refs details{padding-left:10px}
+#controls .download{margin:8px 0}
+@media(max-width:540px){
+ header{padding:calc(6px + env(safe-area-inset-top)) 5% 9px}
+ main{width:92vw}article{padding:20px clamp(15px,5vw,24px) 24px}
+ h1{font-size:clamp(26px,7.6vw,36px);margin:19px 0 9px}
+ .lead{font-size:14px;margin-bottom:14px}
+ .slot{margin:0 -8px}
+ .tog button{padding:5px 7px}
+ #receiptNav a{font-size:12px}
+ footer{padding-bottom:env(safe-area-inset-bottom)}
+ .fields input{padding:0 7px}
+ .band{font-size:14px}
+ .row{flex-wrap:wrap}
+ #result{gap:10px}
+ #study .diff{padding:14px 10px}
+}
