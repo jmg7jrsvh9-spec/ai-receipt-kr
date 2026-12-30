@@ -1,13 +1,16 @@
 <!doctype html><html lang="ko"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 영수증 · 화면 폭 검증</title>
-<style>body{background:#eee;font:16px system-ui;margin:0;text-align:center}button{padding:10px;margin:4px}iframe{display:block;margin:auto;border:0;height:calc(100dvh - 88px)}output{display:block;padding:6px}</style>
+<style>body{background:#eee;font:16px system-ui;margin:0;text-align:center}button[aria-pressed=true]{background:#11584f;color:white}button{padding:10px;margin:4px}iframe{display:block;margin:auto;border:0;height:calc(100dvh - 88px)}output{display:block;padding:6px}</style>
 <nav><button>320</button><button>375</button><button>390</button><button>430</button></nav>
 <output></output><iframe title="AI 영수증" width="390" src="/"></iframe>
 <script>
 const frame=document.querySelector('iframe'),out=document.querySelector('output');
 function read(){
  const doc=frame.contentDocument.documentElement;
+ const target=Number(document.querySelector("button[aria-pressed=true]")?.textContent||390);
+ const desired=target+frame.clientWidth-doc.clientWidth;
+ if(desired!==frame.clientWidth){frame.width=desired;requestAnimationFrame(read);return}
  out.textContent='화면 '+doc.clientWidth+'px · 문서 '+doc.scrollWidth+'px · 가로 넘침 '+(doc.scrollWidth-doc.clientWidth)+'px';
 }
 frame.onload=()=>{new ResizeObserver(read).observe(frame.contentDocument.documentElement);read()};
-document.querySelectorAll('button').forEach(b=>b.onclick=()=>{frame.width=b.textContent;read()});
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{document.querySelectorAll("button").forEach(el=>el.setAttribute("aria-pressed",String(el===b)));read()});
 </script></html>
