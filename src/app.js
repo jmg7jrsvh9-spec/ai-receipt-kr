@@ -5,14 +5,24 @@ async function chooseRankings(fallback,request=fetch){
    const res=await request('/api/genrank',{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(22000)});
    const live=await res.json();
    if(res.status===503 && live.error==='not_configured') return {...fallback,mode:'저장본 · API 키 미등록'};
-   if(!res.ok || !['api','cache'].includes(live.source) || !Array.isArray(live.cats) ||
+   if(!res.ok || typeof live.week!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(live.week) ||
+      !['api','cache'].includes(live.source) || !Array.isArray(live.cats) ||
       live.cats.length!==12 || !live.cats.every((c,i)=>c.key===fallback.cats[i].key &&
-       c.week===live.week && c.brands?.length>0)) throw Error('incomplete');
+       c.week===live.week && Array.isArray(c.brands) && c.brands.length>0 && c.brands.length===Math.min(50,c.total) &&
+       c.brands.every((b,j)=>b.rank===j+1 && typeof b.name==='string' && typeof b.id==='string'))) throw Error('incomplete');
    return {...live,merges:fallback.merges,mode:live.source==='api'?'GenRank API 조회':'GenRank API 캐시'};
  }catch{return {...fallback,mode:'저장본 · API 조회 불가'}}
 }
-chooseRankings(data).then(startReceipt);
+chooseRankings(data).then(openOnce);
+const archive=data;
+let started=false;
+function openOnce(result){
+ if(started)return;
+ started=true;startReceipt(result);
+}
+$('skipWait').onclick=()=>openOnce({...archive,mode:'저장본 · 직접 선택'});
 function startReceipt(data){
+ $('freshness').textContent=data.fetchedAt?'서버 조회 '+new Date(data.fetchedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST · '+data.cats.reduce((n,c)=>n+c.brands.length,0)+'개 순위 행':'현재 저장된 순위표를 사용해요. 실시간 조회 결과가 아닙니다.';
  document.querySelectorAll('.origin').forEach(el=>el.textContent=data.mode);
  document.querySelectorAll('.edition').forEach(el=>el.textContent=data.week);
  for(const c of data.cats){
@@ -77,11 +87,11 @@ function compare(s){
  const diff=s.hit-prev.hit;
  el.append(node('p','총 '+won(s.total)+' 그대로 · '+threshold()+' 일치액'),node('b',(diff>0?'+':'')+won(diff)));
  const undo=node('button','처음 연결로 되돌리기','line');undo.onclick=()=>{items=baseline.map(x=>({...x}));render()};el.append(undo);
- el.append(action('몇 위부터 절반이 겹칠까? ↓',()=>$('curve').scrollIntoView({block:'start'}),'jump'));
+ el.append(action('AI 6곳의 차이 확인하기 ↓',()=>$('study').scrollIntoView({block:'start'}),'jump'));
 }
 $('quick').onclick=()=>{
  version++;load(sample,true);
- if(!brands.has(target)){$('curve').scrollIntoView({block:'start'});return}
+ if(!brands.has(target)){$('study').scrollIntoView({block:'start'});return}
  applyMatch(items,items.findIndex(x=>x.name==='간편 결제대행'),target,false);render();
  $('compare').prepend(node('p','간편 결제대행 → '+brands.get(target).name));
  $('compare').scrollIntoView({block:'center'});
@@ -96,7 +106,7 @@ function syncShare(){
  $('share').textContent=locked()&&items.length?'원거래 확인 후 이미지 공유 가능':'결과 이미지 미리보기 ↓';
  $('risk').classList.toggle('checked',$('ack').checked);
 }
-$('ack').onchange=()=>{syncShare();drawPeriod()};
+$('ack').onchange=()=>{syncShare();drawStudy();drawPeriod()};
 function showRisk(){
  const el=$('risk'), msg=$('riskText');
  el.hidden=!needsReview();msg.replaceChildren();
@@ -119,6 +129,109 @@ try{
 function action(label,fn,cls='line'){
  const b=node('button',label,cls);b.onclick=fn;return b;
 }
+let firstModel='',secondModel='',tempBase=null;
+function drawStudy(){
+ const el=$('study');el.replaceChildren();el.hidden=!items.length;
+ if(el.hidden)return;
+ const study=mentionStudy(items,brands,archive);
+ const {models,covered,common,total}=study;
+ el.append(node('div','AI별 언급 비교  /  '+archive.week,'eyebrow'));
+ if(locked()){
+   el.append(node('h2','먼저 취소·환불 내역을 확인하세요.'));return;
+ }
+ if(!covered){
+   el.append(node('h2','질문 기록과 연결된 결제가 없어요.'),node('p','선정한 질문 8개에서 언급을 확인할 수 있는 브랜드만 비교합니다. 미확인은 비추천을 뜻하지 않아요.'));
+   el.append(action('가맹점 연결 확인하기',()=>$('rows').scrollIntoView({block:'start'})));return;
+ }
+ const high=models[0],low=models.at(-1);
+ el.append(node('h2',high.cost===low.cost?'서비스별로 겹치는 금액이 같아요.':'같은 결제인데 최대 '+won(high.cost-low.cost)+' 차이'),
+   node('p','8개 질문에 언급된 브랜드와 결제 내역을 대조했어요. 6곳 모두에서 확인된 금액은 '+won(common)+'이에요.'));
+ const graph=node('div','','services');
+ for(const m of models){
+   const row=node('div','','band'),track=node('div','','track'),bar=node('i','');
+   bar.style.width=100*m.cost/total+'%';track.append(bar);
+   row.append(node('span',m.name),node('b',won(m.cost)),track);graph.append(row);
+ }
+ el.append(graph,node('p','전체 '+won(total)+' 중 대조 가능 '+won(covered)+' · 자료 부족 또는 미연결 '+won(total-covered),'coverage'));
+ const picker=node('div','','picks'),result=node('div','','diff');
+ result.setAttribute('aria-live','polite');
+ function select(label,selected){
+   const e=node('select','');e.setAttribute('aria-label',label);
+   for(const m of models){const o=node('option',m.name);o.value=m.name;e.append(o)}
+   e.value=selected;return e;
+ }
+ const a=select('첫 번째 서비스',firstModel||high.name),b=select('두 번째 서비스',secondModel||low.name);
+ picker.append(a,node('span','↔'),b);
+ function explain(changed){
+   if(a.value===b.value){
+     if(changed===a)b.value=firstModel;else a.value=secondModel;
+   }
+   firstModel=a.value;secondModel=b.value;
+   const pair=compareServices(study,a.value,b.value);
+   result.replaceChildren(node('strong',pair.delta===0?'두 서비스의 합계가 같아요.':(pair.delta>0?a.value:b.value)+' 쪽이 '+won(Math.abs(pair.delta))+' 더 겹쳐요.'));
+   for(const [label,groups] of [[a.value,pair.first],[b.value,pair.second]]){
+     if(groups.length)result.append(node('p',label+'에서만 확인 · '+groups.map(g=>g.name+' '+won(g.cost)).join(', ')));
+   }
+   if(pair.both.length)result.append(node('p','양쪽에서 확인 · '+won(pair.both.reduce((sum,g)=>sum+g.cost,0))));
+ }
+ a.onchange=()=>explain(a);b.onchange=()=>explain(b);explain();
+ el.append(picker,result);
+ const proof=node('details','');
+ proof.append(node('summary','어떤 질문이 차이를 만들었을까?'));
+ for(const g of study.groups){
+   const row=node('div','','evidence');
+   row.append(node('strong',g.name+' · '+won(g.cost)));
+   for(const q of g.evidence){
+     const link=node('a',q.question.text+' ↗');
+     link.href='https://www.genrank.com/ko-kr/q/'+encodeURIComponent(q.question.slug);
+     link.target='_blank';link.rel='noreferrer';
+     row.append(link,node('p',q.sources.join(' · ')));
+   }
+   proof.append(row);
+ }
+ proof.append(node('p','출처: GenRank.com · '+archive.week+' 시작 주의 질문 8개에서 확인된 언급만 합산했어요. 한 서비스에서 여러 번 언급돼도 결제는 한 번만 셉니다. 누락과 미언급은 구별할 수 없어요. 원문 페이지의 최신 주차는 다를 수 있어요.'));
+ el.append(proof,node('p','이 비교는 고정된 질문 자료를 사용해요. 위의 순위 기준과 별개이며 서비스의 품질이나 추천 효과를 뜻하지 않아요.','coverage'));
+ const notice=node('p','','coverage');
+ if(demo)el.append(action('샘플 비교 링크 복사',async()=>{
+   const link='https://ai-receipt-kr.daintycurlew64.chatgpt.site/?example=1#study';
+   try{await navigator.clipboard.writeText(link);notice.textContent='결제 정보 없이 샘플 링크만 복사했어요.'}
+   catch{notice.textContent=link}
+ }),notice);
+ el.append(action('내가 확인할 결제 보기 →',()=>$('next').scrollIntoView({block:'start'}),'forward'));
+}
+function calendarButton(){
+ return action('다음 달 비교 일정 만들기',()=>{
+   const panel=pop('다음 명세서 확인일'),date=node('input',''),out=node('p','');
+   date.type='date';date.setAttribute('aria-label','확인할 날짜');
+   const today=new Date(Date.now()+9*3600000);
+   date.min=today.toISOString().slice(0,10);
+   date.value=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()+1,1)).toISOString().slice(0,10);
+   panel.append(node('p','날짜를 고르고 일정 파일을 캘린더에서 열어 추가하세요. 제목과 서비스 주소만 포함하며 결제 정보는 들어가지 않아요.'),date,
+   action('캘린더 파일 받기 (.ics)',()=>{
+     if(!date.value||!date.checkValidity()){out.textContent='오늘 이후 날짜를 선택하세요.';return}
+     const file=new Blob([reminder(date.value,crypto.randomUUID(),new Date())],{type:'text/calendar;charset=utf-8'});
+     const url=URL.createObjectURL(file),link=node('a','저장');link.href=url;link.download='ai-receipt.ics';link.click();
+     setTimeout(()=>URL.revokeObjectURL(url),30000);out.textContent='파일을 열어 일정을 캘린더에 추가하세요.';
+   },'download'),out);
+ });
+}
+function selectPrevious(){
+ const input=node('input','');input.type='file';input.accept='.csv,.tsv,text/csv';
+ const v=++version;
+ input.onchange=async()=>{
+   const f=input.files[0];if(!f)return;
+   try{
+     const text=await decodeStatement(f);
+     if(v!==version||demo||locked())return;
+     const previous=parseCSV(text);
+     if(previous.cancelled||previous.review.length)throw Error('이전 파일에서 취소·환불 후보를 정리한 뒤 다시 여세요.');
+     tempBase=comparisonBase(previous.items,brands,data.week,data.week);
+     drawPeriod();$('period').scrollIntoView({block:'start'});
+   }catch(err){if(v===version)$('savedNote').textContent=err.message}
+ };
+ input.click();
+}
+
 function drawCurve(){
  const el=$('curve');el.replaceChildren();el.hidden=!items.length;
  if(el.hidden)return;
@@ -221,18 +334,24 @@ function drawPeriod(){
  if(!items.length)return;
  $('periodMode').textContent=demo?'가상 예시':threshold();
  if(locked()){el.append(node('p','취소·환불 내역을 확인한 뒤 비교할 수 있어요.'));return}
- let base=prior;
+ let base=tempBase||prior;
  if(demo){
    // Deliberately fictional prior basket; no synthetic GenRank ranks.
    const before=items.map(x=>({...x,cost:x.name==='무신사'?22000:x.name==='동네서점'?38000:x.cost}));
    base=comparisonBase(before,brands,data.week,data.week);
    el.append(node('p','가상 지난달도 11만 원이에요. 무신사는 2만 원 적게, 동네서점은 2만 원 더 썼다고 가정했어요. 두 달 모두 같은 순위표를 씁니다.'));
  }
+ if(!demo){
+   el.append(action(tempBase?'이전 파일 비교 끝내기':'이전 CSV도 열어 바로 비교',()=>{
+     if(tempBase){tempBase=null;drawPeriod()}else selectPrevious();
+   },'forward'));
+   el.append(node('p',tempBase?'두 파일 모두 이번 순위표를 적용했어요. 이전 파일은 저장되지 않아요.':'기간 길이가 비슷한 두 파일을 선택하세요. 날짜 필터 없이 전체 행을 비교해요.'));
+ }
  if(base){
    const {a,b,c,spending,ranking,net}=periodChange(base,items,brands,limit);
    const change=x=>(x>0?'+':'')+x.toFixed(1)+'%p';
    const box=node('div','','bridge');
-   box.append(node('strong',(demo?'가상 지난달':base.day+' 저장분')+' '+a+'% → 이번 '+c+'%'));
+   box.append(node('strong',(demo?'가상 지난달':tempBase?'이전 CSV':base.day+' 저장분')+' '+a+'% → 이번 '+c+'%'));
    for(const [text,val] of [['결제 내역 차이',spending],['순위표·수록 범위 차이',ranking],['전체 차이',net]]){
      const row=node('div','','row');row.append(node('span',text),node('b',change(val)));box.append(row);
    }
@@ -250,6 +369,7 @@ function drawPeriod(){
    controls.append(action('내 CSV로 비교 시작하기',()=>$('file').click(),'download'));
    return;
  }
+ controls.append(calendarButton());
  controls.append(node('p','이 브라우저에 저장일, 자동 일치 비율 3개와 공개 순위표만 남겨요. 결제 금액·상호·파일은 저장하지 않아요. 공용 기기에서는 저장하지 마세요.'));
  controls.append(action(prior?'이번 결과로 비교 기준 교체':'다음 달 비교 기준 저장',()=>{
    if(locked()||demo)return;
@@ -257,7 +377,7 @@ function drawPeriod(){
    const day=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
    const value=comparisonBase(items,brands,data.week,day);
    try{
-     localStorage.setItem(storageKey,JSON.stringify(value));prior=value;unreadable=false;drawPeriod();
+     localStorage.setItem(storageKey,JSON.stringify(value));prior=value;tempBase=null;unreadable=false;drawPeriod();
      $('savedNote').textContent='저장했어요. 지금은 같은 내역이라 차이가 0이에요. 다음 달 이 기기에서 새 CSV를 열어 보세요.';
    }catch{$('savedNote').textContent='저장하지 못했어요. 브라우저 저장 권한과 여유 공간을 확인하세요.'}
  },'download'));
@@ -265,6 +385,7 @@ function drawPeriod(){
 }
 
 function render(){
+ $('receiptNav').hidden=!items.length;
  $('topAll').setAttribute('aria-pressed',limit===Infinity);
  const s=sumRows(items,brands,limit);
  compare(s);
@@ -282,7 +403,7 @@ function render(){
    if(info.review.length)notes.append(node('p','취소·환불 완료를 확인할 수 없는 '+info.review.length+'건을 결제에 포함했어요. CSV의 '+info.review.slice(0,10).join(', ')+'행'+(info.review.length>10?' 등':'')+'을 확인하세요.','red'));
    if(info.cancelled)notes.append(node('p','취소·환불 등 '+info.cancelled+'건 제외. 원래 결제가 남아 합계가 실제보다 클 수 있어요. 원거래를 확인해 주세요.','red'));
  }
- drawFinding(s);drawPeriod();
+ drawFinding(s);drawStudy();drawPeriod();
  $('rows').replaceChildren();showRisk();
  $('hint').textContent=items.length?'상호를 누르면 연결한 브랜드를 바꿀 수 있어요.':'내역을 지웠어요. 새 CSV를 열거나 샘플을 선택하세요.';
  items.slice(0,visible).forEach((x,i)=>{
@@ -294,28 +415,62 @@ function render(){
  $('more').hidden=visible>=items.length;
 }
 function load(text,isSample){
- let parsed=parseCSV(text);
+ let parsed=parseCSV(text);tempBase=null;
  $('ack').checked=false;info=parsed;items=parsed.items;skipped=parsed.skipped;demo=isSample;limit=10;visible=30;
  items.forEach(x=>Object.assign(x,autoMatch(x.name)));
  baseline=items.map(x=>({...x}));$('error').hidden=true;render();
+}
+async function decodeStatement(f){
+   if(f.size>2000000)throw Error('2MB 이하의 파일을 선택하세요.');
+   const bytes=await f.arrayBuffer();
+   let s;
+   try{s=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
+   catch{try{s=new TextDecoder('euc-kr',{fatal:true}).decode(bytes)}catch{throw Error('UTF-8 또는 CP949 CSV를 선택하세요.')}}
+   return s;
 }
 $('file').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
  const v=++version;
  try{
-   if(f.size>2000000)throw Error('2MB 이하의 파일을 선택하세요.');
-   const bytes=await f.arrayBuffer();if(v!==version)return;
-   let s;
-   try{s=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
-   catch{s=new TextDecoder('euc-kr',{fatal:true}).decode(bytes)}
+   const s=await decodeStatement(f);if(v!==version)return;
    load(s,false);if(needsReview())$('risk').scrollIntoView({block:'start',behavior:'instant'});
- }catch(err){$('error').textContent=(err instanceof TypeError?'UTF-8 또는 CP949 CSV를 선택하세요.':err.message)+' 이전 결과를 유지합니다.';$('error').hidden=false}
+ }catch(err){if(v!==version)return;$('error').textContent=(err instanceof TypeError?'UTF-8 또는 CP949 CSV를 선택하세요.':err.message)+' 이전 결과를 유지합니다.';$('error').hidden=false}
 };
 $('open').onclick=()=>$('file').click();
 $('reset').onclick=()=>{version++;load(sample,true)};
-$('clear').onclick=()=>{version++;$('ack').checked=false;baseline=[];info={};items=[];skipped=0;demo=false;$('error').hidden=true;render()};
+$('clear').onclick=()=>{version++;tempBase=null;$('priority').replaceChildren();$('review').replaceChildren();$('review').onclick=null;$('error').replaceChildren();$('ack').checked=false;baseline=[];info={};items=[];skipped=0;demo=false;$('error').hidden=true;render()};
 $('more').onclick=()=>{visible+=30;render()};
 for(const l of [3,10])$('top'+l).onclick=()=>{limit=l;render()};
+$('manual').onclick=()=>{
+ const box=pop('결제 직접 입력'),rows=node('div',''),error=node('p','','red');
+ const entries=[];
+ function add(){
+   if(entries.length>=30){error.textContent='직접 입력은 30건까지 가능해요.';return}
+   const row=node('div','','fields'),name=node('input',''),price=node('input',''),del=action('×',()=>{
+     row.remove();entries.splice(entries.indexOf(entry),1);
+   });
+   const entry={name,price};entries.push(entry);
+   name.placeholder='가맹점명';name.maxLength=100;name.setAttribute('aria-label','가맹점명');
+   price.placeholder='금액 (원)';price.inputMode='numeric';price.maxLength=16;price.setAttribute('aria-label','금액 (원)');
+   del.setAttribute('aria-label','이 결제 삭제');row.append(name,price,del);rows.append(row);
+ }
+ box.append(node('p','이름이나 카드번호 없이 실제 매장명과 결제한 금액만 적으세요. 취소·환불은 제외하세요. 분석하면 열어 둔 내역을 교체해요.'),rows,action('＋ 결제 한 건 추가',add),error);
+ add();add();
+ box.append(action('입력한 결제로 분석하기',()=>{
+   try{
+     const csv=['가맹점명,이용금액'];
+     for(const x of entries){
+       const name=x.name.value.trim(),v=x.price.value.trim();
+       if(!name&&!v)continue;
+       if(!name||summaryCell(name)||! /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(v)||Number(v.replaceAll(',',''))<=0)throw Error('매장명과 1원 이상의 정수 금액을 확인하세요.');
+       csv.push('"'+name.replaceAll('"','""')+'",'+v.replaceAll(',',''));
+     }
+     if(csv.length<2)throw Error('한 건 이상 입력하세요.');
+     version++;load(csv.join('\n'),false);$('dialog').close();$('result').scrollIntoView({block:'center'});
+   }catch(e){error.textContent=e.message}
+ },'download'));
+};
+
 $('format').onclick=()=>{
  const b=pop('CSV 준비하기'),a=node('a','예제 CSV 받기','download');a.href='data:text/csv;charset=utf-8,%EF%BB%BF'+encodeURIComponent(sample);a.download='sample.csv';
  b.append(node('p','첫 50행에서 가맹점명과 이용금액 열을 찾고 합계·소계행을 제외합니다. 카드번호와 개인정보는 미리 지워 주세요. UTF-8 또는 CP949, 2MB·2,000건까지 열 수 있어요.'),
@@ -350,5 +505,9 @@ $('share').onclick=()=>{
  const a=node('a','PNG 저장','download');a.href=cv.toDataURL();a.download='AI-Receipt.png';box.append(cv,a);
 };
 load(sample,true);
-$('help').disabled=false;document.querySelector('main').removeAttribute('inert');
+if(new URLSearchParams(location.search).get('example')==='1'){
+ $('quick').click();
+ if(location.hash==='#study')$('study').scrollIntoView({block:'start'});
+}
+$('help').disabled=false;document.querySelector('main').removeAttribute('inert');$('loading').hidden=true;
 }

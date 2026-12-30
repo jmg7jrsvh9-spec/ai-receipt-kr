@@ -1,19 +1,41 @@
 # AI 영수증 · GenRank API v2
 
-[실제 서버 호출 코드](genrank.mjs#L9-L16) · [브라우저 진입점](src/app.js#L2-L24) · [공개 프록시 응답](https://ai-receipt-kr.daintycurlew64.chatgpt.site/api/genrank) · [서비스](https://ai-receipt-kr.daintycurlew64.chatgpt.site/)
+[실제 서버 호출 코드](genrank.mjs#L9-L16) · [브라우저 진입점](src/app.js#L2-L30) · [공개 프록시 응답](https://ai-receipt-kr.daintycurlew64.chatgpt.site/api/genrank) · [서비스](https://ai-receipt-kr.daintycurlew64.chatgpt.site/)
+
+[연결 상태 확인](https://ai-receipt-kr.daintycurlew64.chatgpt.site/api/genrank/status) · [완료 주차 선택](genrank.mjs#L39-L53) · [AI별 대조 알고리즘](src/logic.js#L282)
+
+## 같은 11만 원, 어느 AI에 등장했을까?
+
+[샘플 분석 열기](https://ai-receipt-kr.daintycurlew64.chatgpt.site/?example=1#study)에서 ‘AI 6곳’에서 두 서비스를 선택하세요. 2026-12-27 한국 보관본 기준으로 간편결제 6,800원을 컴포즈커피로 확인한 예시입니다.
+
+| 대조 항목 | 확인된 금액 |
+| --- | ---: |
+| Google AI Overviews | 78,000원 |
+| Gemini 3.5 Flash-Lite / GPT-6 Luna | 각각 74,000원 |
+| Naver AI Tab / Naver AI Briefing | 각각 62,000원 |
+| Claude Haiku 5.5 | 32,000원 |
+| 6곳 공통 | 20,000원 |
+
+양 끝의 차액 46,000원은 무신사 42,000원과 스타벅스 4,000원입니다. [쇼핑 앱 질문](https://www.genrank.com/ko-kr/q/ecommerce-best-general)과 [카페 질문](https://www.genrank.com/ko-kr/q/cafes-best-general)의 언급 기록을 결제와 대조한 결과입니다. 해당 파일에서 전체 110,000원 중 대조 가능한 금액은 78,000원입니다.
+
+질문 8개의 양수 언급 기록에 한정합니다. 저장본은 106개 분야별 브랜드 행과 105개 고유 ID를 포함하는 질문 부분집합을 사용합니다. 같은 서비스와 같은 결제는 한 번만 합산합니다. 미확인은 미추천이나 품질 평가를 뜻하지 않습니다. 최신 분야 순위가 바뀌어도 질문 기록의 날짜는 바뀌지 않습니다. 활성 순위의 브랜드 ID로 연결하며 순위 필터와 독립적입니다.
+
+## 데이터 흐름
 
 1. 페이지가 열리면 `chooseRankings`가 같은 사이트의 `GET /api/genrank`를 먼저 호출합니다. 요청에 파일이나 가맹점명, 사용자 식별자를 넣지 않습니다.
-2. 서버의 `fetchGenRank`가 [공식 순위 API](https://www.genrank.com/data/api)로 `GET https://www.genrank.com/api/v2/categories/{key}/rankings?language=ko&limit=50`을 보냅니다. 서버 런타임의 비밀값만 인증에 사용합니다. 분야는 12개로 고정됩니다.
+2. 서버가 /runs에서 전국 한국어 질문 수가 모두 채워진 최신 완료 주차를 고릅니다. 서버의 `fetchGenRank`가 [공식 순위 API](https://www.genrank.com/data/api)로 `GET https://www.genrank.com/api/v2/categories/{key}/rankings?language=ko&limit=50&week={week}`을 보냅니다. 서버 런타임의 비밀값만 인증에 사용합니다. 분야는 12개로 고정됩니다.
 3. 응답의 주차, 순위, 필수 필드와 건수를 검증합니다. 12개 분야가 같은 주차일 때만 브라우저에서 `catalog → matcher → sumRows`가 해당 순위로 영수증을 계산합니다. CSV는 기기 안에서 처리합니다.
 4. 서버가 새로 조회하면 `source=api`, 6시간 이내 재사용은 `source=cache`입니다. 응답에는 조회 시각과 측정 주가 포함됩니다. 일부 실패 시 90초 후 재조회하면 누락된 분야부터 이어갑니다. 일반 키의 분당 제한으로 첫 조회가 두 차례에 걸칠 수 있습니다.
 
-**키가 없으면** 프록시가 외부 요청 없이 HTTP 503과 `not_configured`를 반환합니다. 이때와 네트워크 오류, 오프라인 실행 시에는 2026-12-27 저장본을 사용합니다. 화면과 공유 이미지에 사용한 자료를 구분해 표시합니다. 하위 자료실과 시연 영상은 고정된 과거 예시입니다.
+**키가 없으면** 일반 영수증 요청에서 프록시가 외부 요청 없이 HTTP 503과 `not_configured`를 반환합니다. 이때와 네트워크 오류, 오프라인 실행 시에는 2026-12-27 저장본을 사용합니다. 화면과 공유 이미지에 사용한 자료를 구분해 표시합니다. 하위 자료실과 시연 영상은 고정된 과거 예시입니다.
 
 ## 이번 달 카드 명세서를 확인하는 사람을 위한 세 가지 질문
 
 - **분야별 몇 위까지 봐야 내 결제액 절반이 겹칠까?** [순위별 누적 계산](src/logic.js)에서 각 브랜드의 최고 순위에 결제 한 건을 한 번만 배정합니다. 분모에는 미확인 금액도 남깁니다. 1~50위 슬라이더로 각 순위에서 새로 포함된 브랜드를 검산할 수 있습니다. 절반에 못 미치면 그대로 표시합니다.
 - **큰 결제 한 건 때문일까?** [브랜드별 근거와 가정 계산](src/app.js)에서 같은 브랜드의 1회·반복 결제액을 분리하고 분야별 원문과 결제 행을 연결합니다. 가장 큰 브랜드를 분자와 분모에서 빼는 가정은 원본에 영향을 주지 않습니다. 지점명 후보를 우선 확인하고, 후보가 없으면 미확인 금액이 가장 큰 행을 안내합니다.
 - **결제가 달라졌나, 순위표가 달라졌나?** 이전 내역과 이전 표의 비율 A, 이번 내역과 이전 표의 비율 B, 이번 내역과 이번 표의 비율 C를 비교합니다. B−A는 이전 표를 고정한 내역 차이, C−B는 이번 내역을 고정한 순위·수록 범위 차이입니다. 자동 연결 기준이며 각 비율을 소수점 한 자리로 반올림한 뒤 뺍니다. 인과관계를 의미하지 않습니다.
+
+CSV가 없어도 ‘직접 입력’으로 30건까지 분석할 수 있습니다. 이전 CSV를 추가하면 두 파일 모두 이번 순위표로 비교하며 이전 비율은 브라우저 메모리에만 둡니다. 다음 명세서 확인일은 결제 내역이 들어가지 않는 캘린더 파일로 받을 수 있습니다.
 
 비교는 같은 길이의 카드 명세서를 권장합니다. 날짜는 자동 필터링하지 않습니다. 사용자가 비교 기준 저장을 누른 경우에만 기기 내 localStorage에 저장일, 자동 연결 비율 3개, 공개 브랜드 순위 색인과 측정 주를 보관합니다. 거래 금액, 거래별 상호와 CSV는 저장하지 않습니다. 열어 둔 내역 지우기와 비교 기록 삭제는 별도입니다. 샘플은 실제 기록과 섞이지 않는 가상 지난달을 보여 줍니다.
 
@@ -39,7 +61,7 @@ node verify-live.mjs          # 배포본 검증. 미등록 시 실패하며 캐
 
 AIReceipt-0.3.6.html을 열고 **샘플 3초 체험**을 한 번 누르세요. 샘플의 연결을 시연하며, 실제 CSV를 열면 체험 버튼은 숨겨집니다. 처음 상태로 되돌리거나 상위 3개·10개·수록분 범위를 바꿔 볼 수 있습니다. 수록분은 현재 파일에 수록된 순위 범위입니다. 공유 PNG에는 확인 전후 비율, 기준과 주차만 공개하며 금액·상호·거래 행은 항상 숨깁니다. 비율도 민감할 수 있으니 공유 전에 확인하세요. 3초는 연출 목표이며 전 기기 로딩 보장은 없습니다.
 
-[웹에서 열기](https://ai-receipt-kr.daintycurlew64.chatgpt.site/) · [75초 시연](https://ai-receipt-kr.daintycurlew64.chatgpt.site/demo.mp4)
+[웹에서 열기](https://ai-receipt-kr.daintycurlew64.chatgpt.site/) · [이전 버전 75초 시연](https://ai-receipt-kr.daintycurlew64.chatgpt.site/demo.mp4)
 
 ## 결과 읽기
 

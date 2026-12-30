@@ -20,8 +20,12 @@ function setup(){
  }};
  const calls=[];
  async function upstream(u,options){
+   if(u.includes('/runs?')){
+     assert.ok(options.headers.Authorization==='Bearer '+env.GENRANK_API_KEY);
+     return Response.json({runs:[{week_start:'2026-12-27',language:'ko',scope:'national',status:'completed',questions_total:12,questions_completed:12}]});
+   }
    const key=u.split('/')[6];
-   assert.equal(u,'https://www.genrank.com/api/v2/categories/'+key+'/rankings?language=ko&limit=50');
+   assert.equal(u,'https://www.genrank.com/api/v2/categories/'+key+'/rankings?language=ko&limit=50&week=2026-12-27');
    assert.equal(options.method,'GET');assert.equal(options.redirect,'error');
    assert.ok(options.headers.Authorization==='Bearer '+env.GENRANK_API_KEY);
    calls.push(key);
@@ -68,7 +72,7 @@ for(const problem of ['week','rank','leak','demo','timeout','auth']){
    const {env,upstream}=setup();
    const r=await rankings(env,async(u,o)=>{
      const b=await (await upstream(u,o)).json();
-     if(b.category.key===categories[0]){
+     if(b.category?.key===categories[0]){
        if(problem==='week')b.week_start='2026-12-20';
        if(problem==='rank')b.rankings[0].rank=8;
        if(problem==='leak')b.rankings[0].name=env.GENRANK_API_KEY;
@@ -82,3 +86,42 @@ for(const problem of ['week','rank','leak','demo','timeout','auth']){
    assert.match((await choose(fallback,async()=>r)).mode,/저장본/);
  });
 }
+test('explicit no-key diagnostic is limited and never includes auth or raw body',async()=>{
+ const {env}=setup();delete env.GENRANK_API_KEY;
+ const {status}=await import('./genrank.mjs');
+ let calls=0;
+ const run=()=>status(env,async(u,opt)=>{
+   assert.equal(u,'https://www.genrank.com/api/v2/categories/places-cafes/rankings?language=ko&limit=1');
+   assert.equal(opt.headers.Authorization,undefined);calls++;
+   return new Response('private upstream error',{status:401});
+ });
+ for(let n=0;n<2;n++){
+   const res=await run(),b=await res.json();
+   assert.equal(b.authenticated,false);assert.equal(b.upstreamHTTP,401);
+   assert.ok(!JSON.stringify(b).includes('private'));
+ }
+ assert.equal(calls,1);
+});
+test('partial /runs result cannot be published',async()=>{
+ const {env}=setup();
+ const res=await rankings(env,async()=>Response.json({runs:[{language:'ko',scope:'national',status:'completed',week_start:'2026-12-27',questions_total:12,questions_completed:11}]}));
+ assert.equal(res.status,503);
+});
+test('parallel readers launch exactly one refresh',async()=>{
+ const {env,calls,upstream}=setup();
+ const results=await Promise.all([rankings(env,upstream),rankings(env,upstream)]);
+ assert.deepEqual(results.map(r=>r.status).sort(),[200,503]);assert.equal(calls.length,12);
+});
+test('verification summary returns counts without rows',async()=>{
+ const {env,upstream}=setup();
+ const {status}=await import('./genrank.mjs');
+ const s=await (await status(env,upstream)).json();
+ assert.equal(s.categories,12);assert.equal(s.rows,12);assert.equal(s.source,'api');assert.ok(!s.cats);
+});
+test('client rejects corrupt table before using it for matching',async()=>{
+ const {env,upstream}=setup();
+ const body=await (await rankings(env,upstream)).json();
+ body.cats[3].brands[0].rank=0;
+ const selected=await choose(fallback,async()=>Response.json(body));
+ assert.equal(selected.cats,fallback.cats);
+});

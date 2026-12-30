@@ -277,3 +277,58 @@ function overlapCurve(rows,db){
  return {amounts,added,total,half};
 }
 if(typeof module!=='undefined')module.exports.overlapCurve=overlapCurve;
+
+// The question archive and the live category table have independent dates.
+// Join by entity ID, union positive mentions, and count a charge once per service.
+function mentionStudy(rows, db, archive) {
+ const panel=new Set(), index=new Map();
+ for(const category of archive.cats)for(const b of category.brands){
+   if(!b.mentions || !b.question)continue;
+   const sources=Object.entries(b.mentions).filter(([,v])=>v>0).map(([name])=>name);
+   if(!sources.length)continue;
+   sources.forEach(name=>panel.add(name));
+   if(!index.has(b.id))index.set(b.id,[]);
+   index.get(b.id).push({question:b.question,sources});
+ }
+ const costByModel=new Map([...panel].map(name=>[name,0]));
+ const groups=new Map();
+ let covered=0,total=0,common=0;
+ for(const row of rows){
+   total+=row.cost;
+   const b=db.get(row.match);if(!b)continue;
+   if(!groups.has(row.match)){
+     const evidence=[...new Set(b.refs.map(r=>r.id))].flatMap(id=>index.get(id)||[]);
+     groups.set(row.match,{name:b.name,cost:0,evidence,sources:new Set(evidence.flatMap(q=>q.sources))});
+   }
+   const g=groups.get(row.match);
+   if(!g.sources.size)continue;
+   g.cost+=row.cost;covered+=row.cost;
+   if(g.sources.size===panel.size)common+=row.cost;
+   for(const name of g.sources)costByModel.set(name,costByModel.get(name)+row.cost);
+ }
+ const models=[...costByModel].map(([name,cost])=>({name,cost})).sort((a,b)=>b.cost-a.cost);
+ return {models,covered,total,common,groups:[...groups.values()].filter(g=>g.cost).sort((a,b)=>b.cost-a.cost)};
+}
+function compareServices(study,first,second){
+ const categories={both:[],first:[],second:[],neither:[]};
+ for(const g of study.groups){
+   const a=g.sources.has(first),b=g.sources.has(second);
+   categories[a&&b?'both':a?'first':b?'second':'neither'].push(g);
+ }
+ const sum=list=>list.reduce((n,g)=>n+g.cost,0);
+ return {...categories,delta:sum(categories.first)-sum(categories.second)};
+}
+// Generic, all-day calendar entry. No receipt data or tracking parameters.
+function reminder(date,uid,stamp){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^[-a-z0-9]+$/i.test(uid))throw Error('date');
+ const d=new Date(date);
+ if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==date)throw Error('date');
+ const fmt=x=>x.toISOString().slice(0,10).replaceAll('-','');
+ return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AI Receipt//KR//KO','BEGIN:VEVENT',
+  'UID:'+uid+'@ai-receipt-kr.daintycurlew64.chatgpt.site',
+  'DTSTAMP:'+stamp.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',
+  'DTSTART;VALUE=DATE:'+fmt(d),'DTEND;VALUE=DATE:'+fmt(new Date(+d+86400000)),
+  'SUMMARY:AI 영수증 비교하기','URL:https://ai-receipt-kr.daintycurlew64.chatgpt.site/',
+  'DESCRIPTION:새 명세서와 지난번 기준을 비교하세요.','END:VEVENT','END:VCALENDAR',''].join('\r\n');
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{mentionStudy,compareServices,reminder});

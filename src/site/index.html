@@ -1,7 +1,7 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob: 'self'; font-src data: 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><title>AI 영수증 — 내 카드값과 AI 추천은 얼마나 겹칠까?</title>
-<meta name="description" content="카드 CSV를 내 기기에서 GenRank.com 한국 주간 순위와 대조합니다. 샘플 한 장으로 시작하세요.">
+<meta name="description" content="내 카드 명세서를 GenRank.com 한국 순위와 대조하고, AI 서비스 6곳의 브랜드 언급 차이와 월별 소비 변화를 확인하세요. 결제 정보는 기기 안에서 처리합니다.">
 <meta property="og:locale" content="ko_KR"><meta property="og:type" content="website"><meta property="og:site_name" content="AI 영수증"><meta property="og:url" content="https://ai-receipt-kr.daintycurlew64.chatgpt.site/"><meta name="twitter:card" content="summary_large_image"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="AI 영수증"><meta property="og:description" content="카드 CSV와 한국 주간 순위를 내 기기에서 대조합니다."><meta property="og:title" content="AI 영수증"><meta property="og:image" content="https://ai-receipt-kr.daintycurlew64.chatgpt.site/og/e3b0c44298fc.png"><link rel="canonical" href="https://ai-receipt-kr.daintycurlew64.chatgpt.site/"><style>@font-face{font-family:P;src:url('fonts/kr.woff2')}@font-face{font-family:M;src:url('fonts/mono.woff2')}
 *{box-sizing:border-box}body{margin:0;background-color:#272826;background-image:radial-gradient(#ffffff0c .7px,transparent .8px);background-size:4px 4px;color:#171717;font:16px/1.5 P,sans-serif;letter-spacing:-.015em;--red:#bd301e;--paper:#faf7f0;word-break:keep-all;overflow-wrap:anywhere}
 button,a,input{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer}button{border:0;padding:0;background:none;font-weight:650}button:focus-visible,a:focus-visible{outline:3px solid #e23d28;outline-offset:2px}button:hover,a:hover{opacity:.78}header,.row,.meta,.entry,.ref{display:flex;justify-content:space-between;align-items:center;gap:10px}header{max-width:1000px;margin:0 auto;padding:28px 30px 34px;color:var(--paper)}header b{display:flex;align-items:center;gap:10px;font-size:20px}header button{font-size:14px;font-weight:500}
@@ -88,15 +88,58 @@ dialog{padding:20px 25px;border:0;border-radius:10px;width:min(415px,94vw);max-h
 #curve small{font-size:12px;display:block}
 #finding .proofRow{border-bottom:1px dotted #aaa}
 #finding .proofRow button{display:block}
+#loading{color:#faf7f0;text-align:center;padding:5px 0 15px}
+.sourceLink{font-size:13px;color:#e0dfd6;text-underline-offset:4px}
+#receiptNav{display:flex;justify-content:space-between;gap:4px;padding-top:10px}
+#receiptNav a{font-size:13px;color:#12534d;font-weight:700;text-underline-offset:4px;padding:7px 2px}
+#study,#rows{scroll-margin-top:16px}
+#study h2{font-size:clamp(21px,4vw,26px);line-height:1.25;letter-spacing:-.045em;margin:10px 0}
+.eyebrow{font:700 13px P,sans-serif;color:#16645e;letter-spacing:.02em}
+.services{margin:16px 0}
+.band{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;margin-bottom:10px;font-size:14px}
+.band b{font:600 15px M,monospace;max-width:100%;overflow-wrap:anywhere}
+.track{grid-column:1/-1;height:8px;background:#e0ddd2;border-radius:2px;overflow:hidden}
+.track i{display:block;height:100%;background:#19675d}
+#study .coverage{font-size:12px;line-height:1.55}
+.picks{display:grid;grid-template-columns:minmax(0,1fr) 15px minmax(0,1fr);align-items:center;gap:6px;margin:16px 0 8px}
+.picks select{appearance:none;width:100%;min-width:0;border:1px solid #aaa495;background:linear-gradient(45deg,transparent 50%,#222 51%) right 13px center/5px 5px no-repeat,linear-gradient(135deg,#222 50%,transparent 51%) right 8px center/5px 5px no-repeat,#fffcf6;padding:10px 22px 10px 8px;border-radius:5px;font:600 13px P,sans-serif;color:#211f19;cursor:pointer}
+.diff{padding:13px 14px;background:#e3eee8;border-left:3px solid #16645e}
+.diff strong{font-size:15px;color:#114e47}
+.diff p{font-size:13px;color:#294c47}
+#study summary{padding:12px 0;font-size:14px;font-weight:700;cursor:pointer}
+.evidence{border-top:1px dotted #a8a49b;padding:9px 0;font-size:14px}
+.evidence a{display:block;color:#13584e;text-underline-offset:3px;padding-top:3px}
+.forward{display:block;text-align:left;color:#a22819;padding:10px 0;font-size:15px}
+.fields{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 26px;gap:6px}
+.fields input{min-width:0;cursor:text}.fields button{font-size:21px}
+#period input,.fields input{font-size:16px}
+#study .band:first-child i{background:#b73321}
+#study .band:first-child b{color:#b73321}
+@media(max-width:430px){.picks{grid-template-columns:minmax(0,1fr);gap:3px}.picks>span{display:none}header .row{gap:10px}header b{font-size:16px;gap:5px}header button,.sourceLink{font-size:12px}.band{font-size:12px}.band b{font-size:13px}}
+@media(min-width:960px){
+ main{width:920px;padding-right:470px}
+ #study:not([hidden]){position:absolute;left:calc(100% + 20px);top:0;width:450px;padding:30px 32px;background:#faf7f0;box-shadow:inset 0 10px 15px -12px #0007;border-top:0;margin:0}
+ #study:after{content:'';position:absolute;left:0;right:0;bottom:-8px;height:9px;background:linear-gradient(135deg,var(--paper) 50%,transparent 51%) 0 0/16px 100%,linear-gradient(225deg,var(--paper) 50%,transparent 51%) 0 0/16px 100%}
+ #study .eyebrow{border-bottom:2px solid #222;padding-bottom:10px}
+ #study details[open]{max-height:380px;overflow:auto}
+ #study .band{margin-bottom:14px}
+ header{max-width:980px}
+ #study .diff{max-height:155px;overflow:auto}
+}
+#skipWait{color:#fff;text-decoration:underline;text-underline-offset:3px;margin-left:8px}
+#study .line{padding:8px 0}
+#study .forward{min-height:42px}
+#receiptNav a:focus-visible,.picks select:focus-visible,input:focus-visible{outline:3px solid #aa3822;outline-offset:3px}
+@media(min-width:960px){#study:not([hidden]){max-height:none}#study .band{min-width:0}.band span{min-width:0}}
 </style></head><body>
-<header><b><svg aria-hidden="true" viewBox="0 0 24 28" width="21" height="25"><path fill="#eb543d" d="M1 0h22v28l-5-3-6 3-6-3-5 3Z"/><path stroke="#191918" stroke-width="2" d="M5 7h14M5 12h14M5 17h8"/></svg>AI 영수증</b><button disabled id="help">계산 방법 ↗</button></header>
-<main inert><div class="slot"></div><article>
+<header><b><svg aria-hidden="true" viewBox="0 0 24 28" width="21" height="25"><path fill="#eb543d" d="M1 0h22v28l-5-3-6 3-6-3-5 3Z"/><path stroke="#191918" stroke-width="2" d="M5 7h14M5 12h14M5 17h8"/></svg>AI 영수증</b><div class="row"><a class="sourceLink" target="_blank" rel="noreferrer" href="/source/">소스·검증</a><button disabled id="help">계산 방법 ↗</button></div></header>
+<p id="loading" role="status">한국 순위 12개 분야 확인 중… <button id="skipWait">저장본으로 먼저 열기</button></p><main inert><div class="slot"></div><article>
 <div class="meta"><span>AI RECEIPT &nbsp; / &nbsp; KR</span><span id="type">SAMPLE · 01</span></div>
-<h1>내 카드값, AI 추천과<br>왜 겹칠까<span>?</span></h1>
-<p class="lead">분야별 몇 위까지 보면 내 지출의 절반이 겹칠까요? 한 번 쓴 큰돈과 반복 결제를 나눠 보세요.</p><button id="quick">11만 원 샘플로 분석하기 →</button><div id="compare" aria-live="polite" hidden></div>
+<h1>같은 카드값,<br>AI마다 다르게 볼까<span>?</span></h1>
+<p class="lead">자주 쓰는 브랜드를 어떤 AI가 언급하는지 비교하고, 지난달과 달라진 이유를 찾아보세요.</p><button id="quick">11만 원 샘플로 분석하기 →</button><div id="compare" aria-live="polite" hidden></div>
 <div id="returning" hidden></div><div id="upload"><button id="open">＋ &nbsp; 내 카드 CSV 열기</button><input type="file" hidden accept=".csv,.tsv,text/csv" id="file">
 <small>파일과 가맹점명은 이 기기에서만 처리해요.</small></div>
-<div class="row"><button id="format" class="line">CSV 형식</button><button id="reset" class="line">샘플로 초기화 ↻</button></div>
+<div class="row"><button id="manual" class="line">직접 입력</button><button id="format" class="line">CSV 형식</button><button id="reset" class="line">샘플로 초기화 ↻</button></div>
 <p id="error" role="alert" hidden></p>
 <aside id="risk" hidden>
 <div role="alert"><strong>확인 필요 · 취소 및 환불</strong><div id="riskText"></div></div>
@@ -106,6 +149,8 @@ dialog{padding:20px 25px;border:0;border-radius:10px;width:min(415px,94vw);max-h
 <p class="by"><a href="https://www.genrank.com/ko-kr" target="_blank" rel="noreferrer">GenRank.com ↗</a> · <span class="edition">2026-12-27</span> 시작 주 · 12개 분야 · 상위 최대 50위 · <span class="origin">순위 조회 중</span></p><p id="scopeNote">외식 프랜차이즈 제외 · 음식 배달 및 밀키트 포함</p><div id="result" aria-live="polite"></div>
 <div class="meter"><div id="fill"></div></div>
 <div id="detail"></div><div id="notes" role="status"></div></section>
+<nav id="receiptNav" aria-label="분석 바로가기"><a href="#study">AI 6곳</a><a href="#curve">순위</a><a href="#next">확인</a><a href="#period">지난달</a><a href="#rows">내역</a></nav>
+<section aria-label="AI별 비교" id="study" class="cut"></section>
 <section id="curve" class="cut"></section>
 <section id="finding" class="cut"></section>
 <section id="next" class="cut"><strong>다음에 확인할 결제</strong><p id="priority"></p><button id="review"></button></section>
@@ -117,7 +162,7 @@ dialog{padding:20px 25px;border:0;border-radius:10px;width:min(415px,94vw);max-h
 <p id="hint">상호를 누르면 연결한 브랜드를 바꿀 수 있어요.</p>
 <div id="rows"></div><button id="more" hidden>다음 30건 보기</button></section>
 <section class="cut"><div class="row"><strong>순위 근거</strong><small>측정 주 <span class="edition">2026-12-27</span></small></div>
-<p>분야별 수록 수 / 전체 순위 수 · 상품과 서비스 포함. 수록 범위 밖은 미확인으로 남아요.</p><p>동일 브랜드는 더 높은 순위로 한 번만 계산합니다.</p><div id="refs"></div>
+<p>분야별 수록 수 / 전체 순위 수 · 상품과 서비스 포함. 수록 범위 밖은 미확인으로 남아요.</p><p>동일 브랜드는 더 높은 순위로 한 번만 계산합니다.</p><p id="freshness"></p><div id="refs"></div>
 <p>출처: <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noreferrer">GenRank.com ↗</a> · <span class="origin">순위 조회 중</span></p>
 <p>AI 추천 순위는 품질·판매 순위가 아닙니다.</p></section>
 <p>공유 시 금액·상호·거래 내역은 항상 숨겨요.</p><button id="share">결과 이미지 미리보기 ↓</button>
@@ -406,6 +451,61 @@ function overlapCurve(rows,db){
 }
 if(typeof module!=='undefined')module.exports.overlapCurve=overlapCurve;
 
+// The question archive and the live category table have independent dates.
+// Join by entity ID, union positive mentions, and count a charge once per service.
+function mentionStudy(rows, db, archive) {
+ const panel=new Set(), index=new Map();
+ for(const category of archive.cats)for(const b of category.brands){
+   if(!b.mentions || !b.question)continue;
+   const sources=Object.entries(b.mentions).filter(([,v])=>v>0).map(([name])=>name);
+   if(!sources.length)continue;
+   sources.forEach(name=>panel.add(name));
+   if(!index.has(b.id))index.set(b.id,[]);
+   index.get(b.id).push({question:b.question,sources});
+ }
+ const costByModel=new Map([...panel].map(name=>[name,0]));
+ const groups=new Map();
+ let covered=0,total=0,common=0;
+ for(const row of rows){
+   total+=row.cost;
+   const b=db.get(row.match);if(!b)continue;
+   if(!groups.has(row.match)){
+     const evidence=[...new Set(b.refs.map(r=>r.id))].flatMap(id=>index.get(id)||[]);
+     groups.set(row.match,{name:b.name,cost:0,evidence,sources:new Set(evidence.flatMap(q=>q.sources))});
+   }
+   const g=groups.get(row.match);
+   if(!g.sources.size)continue;
+   g.cost+=row.cost;covered+=row.cost;
+   if(g.sources.size===panel.size)common+=row.cost;
+   for(const name of g.sources)costByModel.set(name,costByModel.get(name)+row.cost);
+ }
+ const models=[...costByModel].map(([name,cost])=>({name,cost})).sort((a,b)=>b.cost-a.cost);
+ return {models,covered,total,common,groups:[...groups.values()].filter(g=>g.cost).sort((a,b)=>b.cost-a.cost)};
+}
+function compareServices(study,first,second){
+ const categories={both:[],first:[],second:[],neither:[]};
+ for(const g of study.groups){
+   const a=g.sources.has(first),b=g.sources.has(second);
+   categories[a&&b?'both':a?'first':b?'second':'neither'].push(g);
+ }
+ const sum=list=>list.reduce((n,g)=>n+g.cost,0);
+ return {...categories,delta:sum(categories.first)-sum(categories.second)};
+}
+// Generic, all-day calendar entry. No receipt data or tracking parameters.
+function reminder(date,uid,stamp){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^[-a-z0-9]+$/i.test(uid))throw Error('date');
+ const d=new Date(date);
+ if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==date)throw Error('date');
+ const fmt=x=>x.toISOString().slice(0,10).replaceAll('-','');
+ return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AI Receipt//KR//KO','BEGIN:VEVENT',
+  'UID:'+uid+'@ai-receipt-kr.daintycurlew64.chatgpt.site',
+  'DTSTAMP:'+stamp.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',
+  'DTSTART;VALUE=DATE:'+fmt(d),'DTEND;VALUE=DATE:'+fmt(new Date(+d+86400000)),
+  'SUMMARY:AI 영수증 비교하기','URL:https://ai-receipt-kr.daintycurlew64.chatgpt.site/',
+  'DESCRIPTION:새 명세서와 지난번 기준을 비교하세요.','END:VEVENT','END:VCALENDAR',''].join('\r\n');
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{mentionStudy,compareServices,reminder});
+
 const $=id=>document.getElementById(id);
 async function chooseRankings(fallback,request=fetch){
  if(location.protocol==='file:') return {...fallback,mode:'오프라인 저장본'};
@@ -413,14 +513,24 @@ async function chooseRankings(fallback,request=fetch){
    const res=await request('/api/genrank',{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(22000)});
    const live=await res.json();
    if(res.status===503 && live.error==='not_configured') return {...fallback,mode:'저장본 · API 키 미등록'};
-   if(!res.ok || !['api','cache'].includes(live.source) || !Array.isArray(live.cats) ||
+   if(!res.ok || typeof live.week!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(live.week) ||
+      !['api','cache'].includes(live.source) || !Array.isArray(live.cats) ||
       live.cats.length!==12 || !live.cats.every((c,i)=>c.key===fallback.cats[i].key &&
-       c.week===live.week && c.brands?.length>0)) throw Error('incomplete');
+       c.week===live.week && Array.isArray(c.brands) && c.brands.length>0 && c.brands.length===Math.min(50,c.total) &&
+       c.brands.every((b,j)=>b.rank===j+1 && typeof b.name==='string' && typeof b.id==='string'))) throw Error('incomplete');
    return {...live,merges:fallback.merges,mode:live.source==='api'?'GenRank API 조회':'GenRank API 캐시'};
  }catch{return {...fallback,mode:'저장본 · API 조회 불가'}}
 }
-chooseRankings(data).then(startReceipt);
+chooseRankings(data).then(openOnce);
+const archive=data;
+let started=false;
+function openOnce(result){
+ if(started)return;
+ started=true;startReceipt(result);
+}
+$('skipWait').onclick=()=>openOnce({...archive,mode:'저장본 · 직접 선택'});
 function startReceipt(data){
+ $('freshness').textContent=data.fetchedAt?'서버 조회 '+new Date(data.fetchedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST · '+data.cats.reduce((n,c)=>n+c.brands.length,0)+'개 순위 행':'현재 저장된 순위표를 사용해요. 실시간 조회 결과가 아닙니다.';
  document.querySelectorAll('.origin').forEach(el=>el.textContent=data.mode);
  document.querySelectorAll('.edition').forEach(el=>el.textContent=data.week);
  for(const c of data.cats){
@@ -485,11 +595,11 @@ function compare(s){
  const diff=s.hit-prev.hit;
  el.append(node('p','총 '+won(s.total)+' 그대로 · '+threshold()+' 일치액'),node('b',(diff>0?'+':'')+won(diff)));
  const undo=node('button','처음 연결로 되돌리기','line');undo.onclick=()=>{items=baseline.map(x=>({...x}));render()};el.append(undo);
- el.append(action('몇 위부터 절반이 겹칠까? ↓',()=>$('curve').scrollIntoView({block:'start'}),'jump'));
+ el.append(action('AI 6곳의 차이 확인하기 ↓',()=>$('study').scrollIntoView({block:'start'}),'jump'));
 }
 $('quick').onclick=()=>{
  version++;load(sample,true);
- if(!brands.has(target)){$('curve').scrollIntoView({block:'start'});return}
+ if(!brands.has(target)){$('study').scrollIntoView({block:'start'});return}
  applyMatch(items,items.findIndex(x=>x.name==='간편 결제대행'),target,false);render();
  $('compare').prepend(node('p','간편 결제대행 → '+brands.get(target).name));
  $('compare').scrollIntoView({block:'center'});
@@ -504,7 +614,7 @@ function syncShare(){
  $('share').textContent=locked()&&items.length?'원거래 확인 후 이미지 공유 가능':'결과 이미지 미리보기 ↓';
  $('risk').classList.toggle('checked',$('ack').checked);
 }
-$('ack').onchange=()=>{syncShare();drawPeriod()};
+$('ack').onchange=()=>{syncShare();drawStudy();drawPeriod()};
 function showRisk(){
  const el=$('risk'), msg=$('riskText');
  el.hidden=!needsReview();msg.replaceChildren();
@@ -527,6 +637,109 @@ try{
 function action(label,fn,cls='line'){
  const b=node('button',label,cls);b.onclick=fn;return b;
 }
+let firstModel='',secondModel='',tempBase=null;
+function drawStudy(){
+ const el=$('study');el.replaceChildren();el.hidden=!items.length;
+ if(el.hidden)return;
+ const study=mentionStudy(items,brands,archive);
+ const {models,covered,common,total}=study;
+ el.append(node('div','AI별 언급 비교  /  '+archive.week,'eyebrow'));
+ if(locked()){
+   el.append(node('h2','먼저 취소·환불 내역을 확인하세요.'));return;
+ }
+ if(!covered){
+   el.append(node('h2','질문 기록과 연결된 결제가 없어요.'),node('p','선정한 질문 8개에서 언급을 확인할 수 있는 브랜드만 비교합니다. 미확인은 비추천을 뜻하지 않아요.'));
+   el.append(action('가맹점 연결 확인하기',()=>$('rows').scrollIntoView({block:'start'})));return;
+ }
+ const high=models[0],low=models.at(-1);
+ el.append(node('h2',high.cost===low.cost?'서비스별로 겹치는 금액이 같아요.':'같은 결제인데 최대 '+won(high.cost-low.cost)+' 차이'),
+   node('p','8개 질문에 언급된 브랜드와 결제 내역을 대조했어요. 6곳 모두에서 확인된 금액은 '+won(common)+'이에요.'));
+ const graph=node('div','','services');
+ for(const m of models){
+   const row=node('div','','band'),track=node('div','','track'),bar=node('i','');
+   bar.style.width=100*m.cost/total+'%';track.append(bar);
+   row.append(node('span',m.name),node('b',won(m.cost)),track);graph.append(row);
+ }
+ el.append(graph,node('p','전체 '+won(total)+' 중 대조 가능 '+won(covered)+' · 자료 부족 또는 미연결 '+won(total-covered),'coverage'));
+ const picker=node('div','','picks'),result=node('div','','diff');
+ result.setAttribute('aria-live','polite');
+ function select(label,selected){
+   const e=node('select','');e.setAttribute('aria-label',label);
+   for(const m of models){const o=node('option',m.name);o.value=m.name;e.append(o)}
+   e.value=selected;return e;
+ }
+ const a=select('첫 번째 서비스',firstModel||high.name),b=select('두 번째 서비스',secondModel||low.name);
+ picker.append(a,node('span','↔'),b);
+ function explain(changed){
+   if(a.value===b.value){
+     if(changed===a)b.value=firstModel;else a.value=secondModel;
+   }
+   firstModel=a.value;secondModel=b.value;
+   const pair=compareServices(study,a.value,b.value);
+   result.replaceChildren(node('strong',pair.delta===0?'두 서비스의 합계가 같아요.':(pair.delta>0?a.value:b.value)+' 쪽이 '+won(Math.abs(pair.delta))+' 더 겹쳐요.'));
+   for(const [label,groups] of [[a.value,pair.first],[b.value,pair.second]]){
+     if(groups.length)result.append(node('p',label+'에서만 확인 · '+groups.map(g=>g.name+' '+won(g.cost)).join(', ')));
+   }
+   if(pair.both.length)result.append(node('p','양쪽에서 확인 · '+won(pair.both.reduce((sum,g)=>sum+g.cost,0))));
+ }
+ a.onchange=()=>explain(a);b.onchange=()=>explain(b);explain();
+ el.append(picker,result);
+ const proof=node('details','');
+ proof.append(node('summary','어떤 질문이 차이를 만들었을까?'));
+ for(const g of study.groups){
+   const row=node('div','','evidence');
+   row.append(node('strong',g.name+' · '+won(g.cost)));
+   for(const q of g.evidence){
+     const link=node('a',q.question.text+' ↗');
+     link.href='https://www.genrank.com/ko-kr/q/'+encodeURIComponent(q.question.slug);
+     link.target='_blank';link.rel='noreferrer';
+     row.append(link,node('p',q.sources.join(' · ')));
+   }
+   proof.append(row);
+ }
+ proof.append(node('p','출처: GenRank.com · '+archive.week+' 시작 주의 질문 8개에서 확인된 언급만 합산했어요. 한 서비스에서 여러 번 언급돼도 결제는 한 번만 셉니다. 누락과 미언급은 구별할 수 없어요. 원문 페이지의 최신 주차는 다를 수 있어요.'));
+ el.append(proof,node('p','이 비교는 고정된 질문 자료를 사용해요. 위의 순위 기준과 별개이며 서비스의 품질이나 추천 효과를 뜻하지 않아요.','coverage'));
+ const notice=node('p','','coverage');
+ if(demo)el.append(action('샘플 비교 링크 복사',async()=>{
+   const link='https://ai-receipt-kr.daintycurlew64.chatgpt.site/?example=1#study';
+   try{await navigator.clipboard.writeText(link);notice.textContent='결제 정보 없이 샘플 링크만 복사했어요.'}
+   catch{notice.textContent=link}
+ }),notice);
+ el.append(action('내가 확인할 결제 보기 →',()=>$('next').scrollIntoView({block:'start'}),'forward'));
+}
+function calendarButton(){
+ return action('다음 달 비교 일정 만들기',()=>{
+   const panel=pop('다음 명세서 확인일'),date=node('input',''),out=node('p','');
+   date.type='date';date.setAttribute('aria-label','확인할 날짜');
+   const today=new Date(Date.now()+9*3600000);
+   date.min=today.toISOString().slice(0,10);
+   date.value=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()+1,1)).toISOString().slice(0,10);
+   panel.append(node('p','날짜를 고르고 일정 파일을 캘린더에서 열어 추가하세요. 제목과 서비스 주소만 포함하며 결제 정보는 들어가지 않아요.'),date,
+   action('캘린더 파일 받기 (.ics)',()=>{
+     if(!date.value||!date.checkValidity()){out.textContent='오늘 이후 날짜를 선택하세요.';return}
+     const file=new Blob([reminder(date.value,crypto.randomUUID(),new Date())],{type:'text/calendar;charset=utf-8'});
+     const url=URL.createObjectURL(file),link=node('a','저장');link.href=url;link.download='ai-receipt.ics';link.click();
+     setTimeout(()=>URL.revokeObjectURL(url),30000);out.textContent='파일을 열어 일정을 캘린더에 추가하세요.';
+   },'download'),out);
+ });
+}
+function selectPrevious(){
+ const input=node('input','');input.type='file';input.accept='.csv,.tsv,text/csv';
+ const v=++version;
+ input.onchange=async()=>{
+   const f=input.files[0];if(!f)return;
+   try{
+     const text=await decodeStatement(f);
+     if(v!==version||demo||locked())return;
+     const previous=parseCSV(text);
+     if(previous.cancelled||previous.review.length)throw Error('이전 파일에서 취소·환불 후보를 정리한 뒤 다시 여세요.');
+     tempBase=comparisonBase(previous.items,brands,data.week,data.week);
+     drawPeriod();$('period').scrollIntoView({block:'start'});
+   }catch(err){if(v===version)$('savedNote').textContent=err.message}
+ };
+ input.click();
+}
+
 function drawCurve(){
  const el=$('curve');el.replaceChildren();el.hidden=!items.length;
  if(el.hidden)return;
@@ -629,18 +842,24 @@ function drawPeriod(){
  if(!items.length)return;
  $('periodMode').textContent=demo?'가상 예시':threshold();
  if(locked()){el.append(node('p','취소·환불 내역을 확인한 뒤 비교할 수 있어요.'));return}
- let base=prior;
+ let base=tempBase||prior;
  if(demo){
    // Deliberately fictional prior basket; no synthetic GenRank ranks.
    const before=items.map(x=>({...x,cost:x.name==='무신사'?22000:x.name==='동네서점'?38000:x.cost}));
    base=comparisonBase(before,brands,data.week,data.week);
    el.append(node('p','가상 지난달도 11만 원이에요. 무신사는 2만 원 적게, 동네서점은 2만 원 더 썼다고 가정했어요. 두 달 모두 같은 순위표를 씁니다.'));
  }
+ if(!demo){
+   el.append(action(tempBase?'이전 파일 비교 끝내기':'이전 CSV도 열어 바로 비교',()=>{
+     if(tempBase){tempBase=null;drawPeriod()}else selectPrevious();
+   },'forward'));
+   el.append(node('p',tempBase?'두 파일 모두 이번 순위표를 적용했어요. 이전 파일은 저장되지 않아요.':'기간 길이가 비슷한 두 파일을 선택하세요. 날짜 필터 없이 전체 행을 비교해요.'));
+ }
  if(base){
    const {a,b,c,spending,ranking,net}=periodChange(base,items,brands,limit);
    const change=x=>(x>0?'+':'')+x.toFixed(1)+'%p';
    const box=node('div','','bridge');
-   box.append(node('strong',(demo?'가상 지난달':base.day+' 저장분')+' '+a+'% → 이번 '+c+'%'));
+   box.append(node('strong',(demo?'가상 지난달':tempBase?'이전 CSV':base.day+' 저장분')+' '+a+'% → 이번 '+c+'%'));
    for(const [text,val] of [['결제 내역 차이',spending],['순위표·수록 범위 차이',ranking],['전체 차이',net]]){
      const row=node('div','','row');row.append(node('span',text),node('b',change(val)));box.append(row);
    }
@@ -658,6 +877,7 @@ function drawPeriod(){
    controls.append(action('내 CSV로 비교 시작하기',()=>$('file').click(),'download'));
    return;
  }
+ controls.append(calendarButton());
  controls.append(node('p','이 브라우저에 저장일, 자동 일치 비율 3개와 공개 순위표만 남겨요. 결제 금액·상호·파일은 저장하지 않아요. 공용 기기에서는 저장하지 마세요.'));
  controls.append(action(prior?'이번 결과로 비교 기준 교체':'다음 달 비교 기준 저장',()=>{
    if(locked()||demo)return;
@@ -665,7 +885,7 @@ function drawPeriod(){
    const day=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
    const value=comparisonBase(items,brands,data.week,day);
    try{
-     localStorage.setItem(storageKey,JSON.stringify(value));prior=value;unreadable=false;drawPeriod();
+     localStorage.setItem(storageKey,JSON.stringify(value));prior=value;tempBase=null;unreadable=false;drawPeriod();
      $('savedNote').textContent='저장했어요. 지금은 같은 내역이라 차이가 0이에요. 다음 달 이 기기에서 새 CSV를 열어 보세요.';
    }catch{$('savedNote').textContent='저장하지 못했어요. 브라우저 저장 권한과 여유 공간을 확인하세요.'}
  },'download'));
@@ -673,6 +893,7 @@ function drawPeriod(){
 }
 
 function render(){
+ $('receiptNav').hidden=!items.length;
  $('topAll').setAttribute('aria-pressed',limit===Infinity);
  const s=sumRows(items,brands,limit);
  compare(s);
@@ -690,7 +911,7 @@ function render(){
    if(info.review.length)notes.append(node('p','취소·환불 완료를 확인할 수 없는 '+info.review.length+'건을 결제에 포함했어요. CSV의 '+info.review.slice(0,10).join(', ')+'행'+(info.review.length>10?' 등':'')+'을 확인하세요.','red'));
    if(info.cancelled)notes.append(node('p','취소·환불 등 '+info.cancelled+'건 제외. 원래 결제가 남아 합계가 실제보다 클 수 있어요. 원거래를 확인해 주세요.','red'));
  }
- drawFinding(s);drawPeriod();
+ drawFinding(s);drawStudy();drawPeriod();
  $('rows').replaceChildren();showRisk();
  $('hint').textContent=items.length?'상호를 누르면 연결한 브랜드를 바꿀 수 있어요.':'내역을 지웠어요. 새 CSV를 열거나 샘플을 선택하세요.';
  items.slice(0,visible).forEach((x,i)=>{
@@ -702,28 +923,62 @@ function render(){
  $('more').hidden=visible>=items.length;
 }
 function load(text,isSample){
- let parsed=parseCSV(text);
+ let parsed=parseCSV(text);tempBase=null;
  $('ack').checked=false;info=parsed;items=parsed.items;skipped=parsed.skipped;demo=isSample;limit=10;visible=30;
  items.forEach(x=>Object.assign(x,autoMatch(x.name)));
  baseline=items.map(x=>({...x}));$('error').hidden=true;render();
+}
+async function decodeStatement(f){
+   if(f.size>2000000)throw Error('2MB 이하의 파일을 선택하세요.');
+   const bytes=await f.arrayBuffer();
+   let s;
+   try{s=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
+   catch{try{s=new TextDecoder('euc-kr',{fatal:true}).decode(bytes)}catch{throw Error('UTF-8 또는 CP949 CSV를 선택하세요.')}}
+   return s;
 }
 $('file').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
  const v=++version;
  try{
-   if(f.size>2000000)throw Error('2MB 이하의 파일을 선택하세요.');
-   const bytes=await f.arrayBuffer();if(v!==version)return;
-   let s;
-   try{s=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
-   catch{s=new TextDecoder('euc-kr',{fatal:true}).decode(bytes)}
+   const s=await decodeStatement(f);if(v!==version)return;
    load(s,false);if(needsReview())$('risk').scrollIntoView({block:'start',behavior:'instant'});
- }catch(err){$('error').textContent=(err instanceof TypeError?'UTF-8 또는 CP949 CSV를 선택하세요.':err.message)+' 이전 결과를 유지합니다.';$('error').hidden=false}
+ }catch(err){if(v!==version)return;$('error').textContent=(err instanceof TypeError?'UTF-8 또는 CP949 CSV를 선택하세요.':err.message)+' 이전 결과를 유지합니다.';$('error').hidden=false}
 };
 $('open').onclick=()=>$('file').click();
 $('reset').onclick=()=>{version++;load(sample,true)};
-$('clear').onclick=()=>{version++;$('ack').checked=false;baseline=[];info={};items=[];skipped=0;demo=false;$('error').hidden=true;render()};
+$('clear').onclick=()=>{version++;tempBase=null;$('priority').replaceChildren();$('review').replaceChildren();$('review').onclick=null;$('error').replaceChildren();$('ack').checked=false;baseline=[];info={};items=[];skipped=0;demo=false;$('error').hidden=true;render()};
 $('more').onclick=()=>{visible+=30;render()};
 for(const l of [3,10])$('top'+l).onclick=()=>{limit=l;render()};
+$('manual').onclick=()=>{
+ const box=pop('결제 직접 입력'),rows=node('div',''),error=node('p','','red');
+ const entries=[];
+ function add(){
+   if(entries.length>=30){error.textContent='직접 입력은 30건까지 가능해요.';return}
+   const row=node('div','','fields'),name=node('input',''),price=node('input',''),del=action('×',()=>{
+     row.remove();entries.splice(entries.indexOf(entry),1);
+   });
+   const entry={name,price};entries.push(entry);
+   name.placeholder='가맹점명';name.maxLength=100;name.setAttribute('aria-label','가맹점명');
+   price.placeholder='금액 (원)';price.inputMode='numeric';price.maxLength=16;price.setAttribute('aria-label','금액 (원)');
+   del.setAttribute('aria-label','이 결제 삭제');row.append(name,price,del);rows.append(row);
+ }
+ box.append(node('p','이름이나 카드번호 없이 실제 매장명과 결제한 금액만 적으세요. 취소·환불은 제외하세요. 분석하면 열어 둔 내역을 교체해요.'),rows,action('＋ 결제 한 건 추가',add),error);
+ add();add();
+ box.append(action('입력한 결제로 분석하기',()=>{
+   try{
+     const csv=['가맹점명,이용금액'];
+     for(const x of entries){
+       const name=x.name.value.trim(),v=x.price.value.trim();
+       if(!name&&!v)continue;
+       if(!name||summaryCell(name)||! /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(v)||Number(v.replaceAll(',',''))<=0)throw Error('매장명과 1원 이상의 정수 금액을 확인하세요.');
+       csv.push('"'+name.replaceAll('"','""')+'",'+v.replaceAll(',',''));
+     }
+     if(csv.length<2)throw Error('한 건 이상 입력하세요.');
+     version++;load(csv.join('\n'),false);$('dialog').close();$('result').scrollIntoView({block:'center'});
+   }catch(e){error.textContent=e.message}
+ },'download'));
+};
+
 $('format').onclick=()=>{
  const b=pop('CSV 준비하기'),a=node('a','예제 CSV 받기','download');a.href='data:text/csv;charset=utf-8,%EF%BB%BF'+encodeURIComponent(sample);a.download='sample.csv';
  b.append(node('p','첫 50행에서 가맹점명과 이용금액 열을 찾고 합계·소계행을 제외합니다. 카드번호와 개인정보는 미리 지워 주세요. UTF-8 또는 CP949, 2MB·2,000건까지 열 수 있어요.'),
@@ -758,6 +1013,10 @@ $('share').onclick=()=>{
  const a=node('a','PNG 저장','download');a.href=cv.toDataURL();a.download='AI-Receipt.png';box.append(cv,a);
 };
 load(sample,true);
-$('help').disabled=false;document.querySelector('main').removeAttribute('inert');
+if(new URLSearchParams(location.search).get('example')==='1'){
+ $('quick').click();
+ if(location.hash==='#study')$('study').scrollIntoView({block:'start'});
+}
+$('help').disabled=false;document.querySelector('main').removeAttribute('inert');$('loading').hidden=true;
 }
 </script></body></html>

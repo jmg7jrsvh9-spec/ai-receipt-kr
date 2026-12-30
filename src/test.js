@@ -312,3 +312,37 @@ test('손상된 기록과 허용하지 않은 순위는 거부',()=>{
  const base=comparisonBase(demo(),db,live.week,exampleDay);
  for(const v of [null,[],{}, {...base,rates:[1,2,101]},{...base,index:[['k','n',[],55]]}])assert.equal(restoreBase(v),null);
 });
+
+const {mentionStudy,compareServices,reminder}=require('./logic.js');
+test('실제 보관 질문에서 서비스별 언급 금액과 공통 금액 재현',()=>{
+ const s=mentionStudy(confirmed(),db,live);
+ assert.deepEqual(s.models.map(m=>m.cost),[78000,74000,74000,62000,62000,32000]);
+ assert.equal(s.total,110000);assert.equal(s.common,20000);assert.equal(s.covered,78000);
+ assert.equal(s.groups.length,5);
+});
+test('서비스별 차이의 근거는 중복 없는 무신사와 스타벅스 결제',()=>{
+ const s=mentionStudy(confirmed(),db,live),p=compareServices(s,'Google AI Overviews','Claude Haiku 5.5');
+ assert.equal(p.delta,46000);assert.deepEqual(p.first.map(g=>g.name),['무신사','스타벅스']);
+ assert.equal(compareServices(s,'Claude Haiku 5.5','Google AI Overviews').delta,-46000);
+});
+test('동일 ID가 여러 질문에 있어도 같은 서비스 내 중복 합산 금지',()=>{
+ const x={id:'a',mentions:{X:1},question:{slug:'q'}};
+ const s=mentionStudy([{match:'a',cost:800}],new Map([['a',{name:'A',refs:[{id:'a'},{id:'a'}]}]]),{cats:[{brands:[x,x]}]});
+ assert.equal(s.models[0].cost,800);assert.equal(s.common,800);
+});
+test('공개 ID가 달라지면 상호가 같아도 언급으로 단정하지 않음',()=>{
+ const changed=catalog(live);changed.get('무신사').refs[0].id='unrelated';
+ assert.equal(mentionStudy([{match:'무신사',cost:500}],changed,live).covered,0);
+});
+test('자료 없는 결제는 대조 가능 금액에서 제외하고 전체에 유지',()=>{
+ const s=mentionStudy([{match:'',cost:100}],db,live);
+ assert.equal(s.total,100);assert.equal(s.covered,0);assert.equal(s.common,0);
+});
+test('일정에 명세서·브랜드가 없고 연말과 윤일 처리',()=>{
+ const date=new Date('2026-12-30T04:00:00Z');
+ const s=reminder('2026-12-31','uid-1',date);
+ assert.ok(s.includes('DTEND;VALUE=DATE:20270101'));assert.ok(!/무신사|110000|가맹점/.test(s));
+ assert.ok(reminder('2028-02-29','uid-2',date).includes('20280301'));
+ assert.throws(()=>reminder('2027-02-29','uid-2',date));
+ assert.throws(()=>reminder('2027-03-01','x\nX:bad',date));
+});

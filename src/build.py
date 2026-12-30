@@ -17,4 +17,4 @@ Path('site/index.html').write_text(web.replace('</article>',read('archive/links.
 for font in Path('fonts').glob('*.woff2'):
     css=css.replace(font.as_posix(),'data:font/woff2;base64,'+base64.b64encode(font.read_bytes()).decode())
 licenses=''.join(read(f) for f in sorted(Path('fonts').glob('*.txt'),reverse=True))
-Path('../AIReceipt-0.3.6.html').write_text(template.replace('/*CSS*/',css).replace('<!--META-->','')+'<!-- '+licenses.replace('--','—')+' -->')
+Path('../AIReceipt-0.3.6.html').write_text(template.replace('/*CSS*/',css).replace('<!--META-->','').replace('href="/source/"','href="https://ai-receipt-kr.daintycurlew64.chatgpt.site/source/"')+'<!-- '+licenses.replace('--','—')+' -->')
