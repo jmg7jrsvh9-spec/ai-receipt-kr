@@ -48,3 +48,39 @@ dialog{padding:20px 25px;border:0;border-radius:10px;width:min(415px,94vw);max-h
 #risk input{width:20px;height:20px;margin:0;flex:none;accent-color:#a73319}
 #risk.checked{position:static}
 #share:disabled{opacity:.65;cursor:not-allowed}
+#finding,#period,#next{scroll-margin-top:18px}
+#curve h2,#finding h2{font-size:22px;line-height:1.35;letter-spacing:-.04em;margin:7px 0 12px}
+.splitbar{height:12px;display:flex;gap:0;border-radius:3px;overflow:hidden;background:#ddd7cc;margin:14px 0 8px}
+.splitbar i{background:var(--red)}.splitbar i+i{background:#16645e}
+.legend{font-size:13px;gap:4px}.legend span{color:var(--red)}.legend span:last-child{color:#16645e}
+#finding summary,#period summary{cursor:pointer;padding:10px 0;font-weight:650;font-size:14px}
+#finding .proofRow{display:block;padding:8px 0;font-size:14px}
+#finding .proofRow a{color:#27655e;font-size:13px}
+#finding .proofRow small{font-size:13px}
+#finding .proofRow button{padding:6px 0;text-align:left}
+#finding .proofRow b{font-size:14px}
+#curve .tag,#finding .tag,#periodMode{font:700 12px P,sans-serif;color:#16645e}
+#changes .bridge{background:#e3eee8;padding:14px;border-radius:5px;margin:12px 0}
+.bridge .row{font-size:14px;gap:5px;padding:5px 0}
+.bridge b{font:700 16px M,monospace;color:#12534d}
+.bridge .row:last-child{border-top:1px solid #92b8ae;margin-top:6px;padding-top:10px}
+.bridge p{color:#334e49;font-size:13px}
+#period button,#returning button{min-height:40px}
+#controls .download{background:#145a53;margin-top:10px}
+#controls button:disabled{opacity:.6;cursor:not-allowed}
+#returning{padding:10px 12px;background:#e3eee8;margin:0 0 12px;border-radius:5px}
+#savedNote{color:#145a53;font-weight:650}
+#compare .jump{padding:10px;color:#145a53;text-decoration:underline;text-underline-offset:4px}
+#finding .scenario{padding:11px 12px;background:#eee9df;border-radius:5px}
+#finding .scenario p{margin:0}
+@media(max-width:390px){#curve h2,#finding h2{font-size:19px}.legend{font-size:12px}.bridge b{font-size:14px}#changes .bridge{padding:10px}}
+#curve{scroll-margin-top:16px}
+#curve .rail{height:82px;display:flex;align-items:end;position:relative;gap:2px;margin:14px 0 0;background:linear-gradient(0deg,#e9e3d9,transparent)}
+#curve .rail:after{content:'';position:absolute;inset:50% 0 auto;border-top:1px dashed #312f29}
+#curve .rail i{flex:1;background:#b7c9bf}
+#curve .rail i.active{background:#13615b}
+#curve input{width:100%;margin:0;display:block;accent-color:#b42b1a;height:32px}
+#curve .readout b{font:700 16px M,monospace;color:#13615b}
+#curve small{font-size:12px;display:block}
+#finding .proofRow{border-bottom:1px dotted #aaa}
+#finding .proofRow button{display:block}

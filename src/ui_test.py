@@ -19,7 +19,7 @@ with sync_playwright() as p:
   tab.click('#review');tab.locator('.option',has_text='컴포즈커피').first.click()
   assert result()=='78,000원',result()
   tab.click('#top3');assert result()=='74,000원';tab.click('#topAll');assert result()=='78,000원';tab.click('#share')
-  with tab.expect_download() as d:tab.click('.download')
+  with tab.expect_download() as d:tab.click('#body .download')
   d.value.save_as('/tmp/shared%d.png'%width)
   assert d.value.suggested_filename.endswith('.png')
   tab.click('#close')

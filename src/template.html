@@ -6,9 +6,9 @@
 <header><b><svg aria-hidden="true" viewBox="0 0 24 28" width="21" height="25"><path fill="#eb543d" d="M1 0h22v28l-5-3-6 3-6-3-5 3Z"/><path stroke="#191918" stroke-width="2" d="M5 7h14M5 12h14M5 17h8"/></svg>AI 영수증</b><button disabled id="help">계산 방법 ↗</button></header>
 <main inert><div class="slot"></div><article>
 <div class="meta"><span>AI RECEIPT &nbsp; / &nbsp; KR</span><span id="type">SAMPLE · 01</span></div>
-<h1>같은 카드값,<br>다른 합계<span>?</span></h1>
-<p class="lead">가맹점 하나를 확인하면 AI 추천과 겹치는 금액이 달라져요.</p><button id="quick">샘플 3초 체험 →</button><div id="compare" aria-live="polite" hidden></div>
-<div id="upload"><button id="open">＋ &nbsp; 내 카드 CSV 열기</button><input type="file" hidden accept=".csv,.tsv,text/csv" id="file">
+<h1>내 카드값, AI 추천과<br>왜 겹칠까<span>?</span></h1>
+<p class="lead">분야별 몇 위까지 보면 내 지출의 절반이 겹칠까요? 한 번 쓴 큰돈과 반복 결제를 나눠 보세요.</p><button id="quick">11만 원 샘플로 분석하기 →</button><div id="compare" aria-live="polite" hidden></div>
+<div id="returning" hidden></div><div id="upload"><button id="open">＋ &nbsp; 내 카드 CSV 열기</button><input type="file" hidden accept=".csv,.tsv,text/csv" id="file">
 <small>파일과 가맹점명은 이 기기에서만 처리해요.</small></div>
 <div class="row"><button id="format" class="line">CSV 형식</button><button id="reset" class="line">샘플로 초기화 ↻</button></div>
 <p id="error" role="alert" hidden></p>
@@ -19,16 +19,23 @@
 <section class="cut"><div class="row"><strong id="kind">샘플 영수증</strong><div class="tog"><button id="top3" aria-pressed="false">상위 3</button><button id="top10" aria-pressed="true">상위 10</button><button id="topAll">수록분</button></div></div>
 <p class="by"><a href="https://www.genrank.com/ko-kr" target="_blank" rel="noreferrer">GenRank.com ↗</a> · <span class="edition"><!--WEEK--></span> 시작 주 · <!--SCOPE--> · 상위 최대 50위 · <span class="origin">순위 조회 중</span></p><p id="scopeNote">외식 프랜차이즈 제외 · 음식 배달 및 밀키트 포함</p><div id="result" aria-live="polite"></div>
 <div class="meter"><div id="fill"></div></div>
-<div id="detail"></div><div id="notes" role="status"></div><button id="review"></button></section>
+<div id="detail"></div><div id="notes" role="status"></div></section>
+<section id="curve" class="cut"></section>
+<section id="finding" class="cut"></section>
+<section id="next" class="cut"><strong>다음에 확인할 결제</strong><p id="priority"></p><button id="review"></button></section>
+<section class="cut" id="period">
+<div class="row"><strong>지난번과 왜 달라졌을까?</strong><small id="periodMode"></small></div>
+<div id="changes"></div><div id="controls"></div>
+<p id="savedNote" role="status"></p></section>
 <section class="cut"><div class="row"><strong>결제 내역</strong><span id="n"></span></div>
 <p id="hint">상호를 누르면 연결한 브랜드를 바꿀 수 있어요.</p>
 <div id="rows"></div><button id="more" hidden>다음 30건 보기</button></section>
-<section id="insight" class="cut"></section><section class="cut"><div class="row"><strong>순위 근거</strong><small>측정 주 <span class="edition"><!--WEEK--></span></small></div>
+<section class="cut"><div class="row"><strong>순위 근거</strong><small>측정 주 <span class="edition"><!--WEEK--></span></small></div>
 <p>분야별 수록 수 / 전체 순위 수 · 상품과 서비스 포함. 수록 범위 밖은 미확인으로 남아요.</p><p>동일 브랜드는 더 높은 순위로 한 번만 계산합니다.</p><div id="refs"></div>
 <p>출처: <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noreferrer">GenRank.com ↗</a> · <span class="origin">순위 조회 중</span></p>
 <p>AI 추천 순위는 품질·판매 순위가 아닙니다.</p></section>
 <p>공유 시 금액·상호·거래 내역은 항상 숨겨요.</p><button id="share">결과 이미지 미리보기 ↓</button>
-<button id="clear" class="line">내역 지우기</button>
+<button id="clear" class="line">열어 둔 내역 지우기</button>
 <div class="barcode"></div><div class="serial">GR &nbsp; / &nbsp; <span class="edition"><!--WEEK--></span> &nbsp; / &nbsp; KR</div>
 </article></main>
 <footer>AI RECEIPT &nbsp; × &nbsp; GenRank.com</footer>

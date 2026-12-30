@@ -263,3 +263,52 @@ test('역순·중복 후보도 삭제 금지',()=>{
  const r=parseCSV('상호,금액\nCU,-3000\nCU,3000\nCU,3000\nCU,-2500\nGS25,-3000');
  assert.deepEqual(r.pairs,[[3,2]]);assert.equal(r.items.length,2);
 });
+
+const {traceReceipt,comparisonBase,restoreBase,periodChange,overlapCurve}=require('./logic.js');
+const exampleDay='2026-12-30';
+function confirmed(){
+ const rows=demo();rows[3].match=norm('컴포즈커피');return rows;
+}
+test('절반을 처음 넘는 순위와 누적액 · 다중 분야 CU 한 번만',()=>{
+ const curve=overlapCurve(demo(),db);
+ assert.equal(curve.half,2);assert.equal(curve.amounts[1],25200);assert.equal(curve.amounts[2],67200);
+ assert.equal(curve.amounts[8],67200);assert.equal(curve.amounts[9],71200);
+ for(let k=1;k<=50;k++)assert.equal(curve.amounts[k],sumRows(demo(),db,k).hit);
+});
+test('정확히 절반과 50%로 반올림된 절반 미만 구별',()=>{
+ const rows=[{match:'cu',cost:5000},{match:'',cost:5000}];
+ assert.equal(overlapCurve(rows,db).half,1);rows[1].cost++;
+ assert.equal(overlapCurve(rows,db).half,0);
+ assert.equal(overlapCurve([],db).half,0);
+});
+test('직접 연결 전후 반복 결제와 미확인 최대 금액',()=>{
+ const a=traceReceipt(demo(),db,10),b=traceReceipt(confirmed(),db,10);
+ assert.equal(a.repeat,0);assert.equal(b.repeat,11300);assert.equal(b.one,66700);
+ assert.equal(b.pending,2);assert.equal(b.list[0].brand.name,'무신사');assert.equal(b.list[0].total,42000);
+ assert.equal(traceReceipt(confirmed(),db,3).one,62700);
+});
+test('공개 순위표와 집계 비율만 저장하고 직접 연결·원문·금액 제외',()=>{
+ const rows=confirmed();
+ rows[3].name='비공개 대행 테스트 상호';rows[3].cost=87241359;
+ const value=comparisonBase(rows,db,live.week,exampleDay);
+ assert.deepEqual(Object.keys(value),['week','day','index','rates']);
+ assert.ok(!JSON.stringify(value).includes(rows[3].name)&&!JSON.stringify(value).includes('87241359'));
+ assert.deepEqual(value.index,comparisonBase(demo(),db,live.week,exampleDay).index);
+ assert.equal(comparisonBase(confirmed(),db,live.week,exampleDay).rates[1],64.7);
+});
+test('동일 순위표에서 기간 차이만 분리하고 합계 검산',()=>{
+ const old=demo();old[4].cost-=20000;old[2].cost+=20000;
+ const base=restoreBase(JSON.parse(JSON.stringify(comparisonBase(old,db,live.week,exampleDay))));
+ assert.deepEqual(periodChange(base,confirmed(),db,10),{a:46.5,b:64.7,c:64.7,spending:18.2,ranking:0,net:18.2});
+});
+test('같은 결제에서 순위와 수록 범위만 변경',()=>{
+ const value=comparisonBase(demo(),db,live.week,exampleDay);
+ const changed=catalog(live);changed.get('무신사').refs[0].rank=11;
+ const result=periodChange(value,demo(),changed,10);
+ assert.equal(result.spending,0);assert.equal(result.ranking,-38.2);
+ assert.equal(periodChange(value,demo(),changed,Infinity).net,0);
+});
+test('손상된 기록과 허용하지 않은 순위는 거부',()=>{
+ const base=comparisonBase(demo(),db,live.week,exampleDay);
+ for(const v of [null,[],{}, {...base,rates:[1,2,101]},{...base,index:[['k','n',[],55]]}])assert.equal(restoreBase(v),null);
+});

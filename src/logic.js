@@ -207,3 +207,73 @@ function sumRows(items,brands,limit=10){
  return {total,hit,unknown,count,ratio:total?Math.round(hit/total*1000)/10:0};
 }
 if(typeof module!=='undefined')module.exports={matcher,applyMatch,norm,parseCSV,catalog,sumRows};
+
+// Each matched payment goes to one brand, even if listed in several categories.
+function traceReceipt(rows,db,limit){
+ const groups=new Map();
+ let pending=-1;
+ rows.forEach((row,i)=>{
+   const b=db.get(row.match);
+   if(!b){
+     if(pending<0||rows[pending].cost<row.cost)pending=i;
+     return;
+   }
+   if(b.refs[0].rank>limit)return;
+   if(!groups.has(row.match))groups.set(row.match,{brand:b,total:0,indices:[]});
+   const group=groups.get(row.match);
+   group.total+=row.cost;group.indices.push(i);
+ });
+ const list=[...groups.values()].sort((a,b)=>b.total-a.total);
+ const repeat=list.filter(g=>g.indices.length>1).reduce((sum,g)=>sum+g.total,0);
+ const hit=list.reduce((sum,g)=>sum+g.total,0);
+ return {list,repeat,one:hit-repeat,pending};
+}
+// Only public catalog data and aggregate percentages may cross sessions.
+const cutoffs=[3,10,Infinity];
+function comparisonBase(rows,db,week,day){
+ if(!rows.length)throw Error('empty receipt');
+ // Hold the matching rule constant across periods. Manual edits stay in the main receipt.
+ const match=matcher(db);
+ const auto=rows.map(x=>({cost:x.cost,...match(x.name)}));
+ const rates=cutoffs.map(l=>sumRows(auto,db,l).ratio);
+ const index=[...db].map(([key,b])=>[key,b.name,[...b.labels],b.refs[0].rank]);
+ return {week,day,index,rates};
+}
+function restoreBase(value){
+ if(!value||!Array.isArray(value.index)||!value.index.length||value.index.length>600||
+   !value.index.every(r=>Array.isArray(r)&&r.length===4&&typeof r[0]==='string'&&typeof r[1]==='string'&&
+     Array.isArray(r[2])&&r[2].every(x=>typeof x==='string')&&Number.isInteger(r[3])&&r[3]>0&&r[3]<=50)||
+   ![value.week,value.day].every(x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x))||
+   !Array.isArray(value.rates)||value.rates.length!==3||!value.rates.every(x=>Number.isFinite(x)&&x>=0&&x<=100))return null;
+ return value;
+}
+function periodChange(previous,rows,db,limit){
+ const old=new Map(previous.index.map(([k,name,labels,rank])=>[k,{name,labels,refs:[{rank}]}]));
+ function score(table){
+   const match=matcher(table);
+   return sumRows(rows.map(x=>({cost:x.cost,...match(x.name)})),table,limit).ratio;
+ }
+ const a=previous.rates[cutoffs.indexOf(limit)],b=score(old),c=score(db);
+ const diff=(x,y)=>Math.round((x-y)*10)/10;
+ return {a,b,c,spending:diff(b,a),ranking:diff(c,b),net:diff(c,a)};
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{traceReceipt,comparisonBase,restoreBase,periodChange});
+
+// Across all categories, count a payment once at its brand's best rank.
+function overlapCurve(rows,db){
+ const amounts=Array(51).fill(0),added=Array.from({length:51},()=>new Set());
+ let total=0,half=0;
+ for(const x of rows){
+   total+=x.cost;
+   const b=db.get(x.match);
+   if(!b)continue;
+   const k=b.refs[0].rank;
+   amounts[k]+=x.cost;added[k].add(b.name);
+ }
+ for(let k=1;k<=50;k++){
+   amounts[k]+=amounts[k-1];
+   if(total&&!half&&amounts[k]*2>=total)half=k;
+ }
+ return {amounts,added,total,half};
+}
+if(typeof module!=='undefined')module.exports.overlapCurve=overlapCurve;
