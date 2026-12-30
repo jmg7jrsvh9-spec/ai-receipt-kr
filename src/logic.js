@@ -1,0 +1,209 @@
+'use strict';
+const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[\s·]/g,'');
+const names=['가맹점명','가맹점','이용가맹점','이용가맹점명','사용처','상호명','상호','merchant'];
+const amounts=['금액','이용금액','결제금액','사용금액','승인금액','amount'];
+const headerKey=s=>norm(s).replace(/\(원\)$/,'');
+function locateHeader(lines){
+ for(let i=0;i<Math.min(50,lines.length);i++){
+   for(const sep of [',','\t']){
+     const cells=lines[i].split(sep).map(s=>headerKey(s.trim().replace(/^"|"$/g,'')));
+     if(cells.some(s=>names.includes(s))&&cells.some(s=>amounts.includes(s)))return {i,sep};
+   }
+ }
+ throw Error('첫 50행에서 가맹점명과 이용금액 열을 찾지 못했어요.');
+}
+// Compile column roles once per file. Free text never supplies a status flag.
+function statementSchema(head){
+ function required(keys){
+   const found=head.flatMap((k,i)=>keys.includes(k)?[i]:[]);
+   if(found.length!==1)throw Error('가맹점명과 이용금액 열을 각각 하나씩 넣어 주세요.');
+   return found[0];
+ }
+ const schema={name:required(names),amount:required(amounts),status:[],flags:[],kind:/메모|비고|적요|memo|note/.test(head[0])?[]:[0],signals:[],markers:[]};
+ head.forEach((key,i)=>{
+   if(key==='취소여부')schema.flags.push(i);
+   else if(['상태','승인상태','거래상태','거래구분','구분','취소구분','승인구분'].includes(key))schema.status.push(i);
+   else if(/취소|환불/.test(key))schema.markers.push(i);
+   else if(/상태|구분|처리결과|승인결과|status/.test(key))schema.signals.push(i);
+   if(key==='취소구분')schema.markers.push(i);
+   if(['이용일','이용일자','거래일','거래일자','날짜','구분','거래구분','승인구분','내역구분','항목'].includes(key))schema.kind.push(i);
+ });
+ return schema;
+}
+const countPattern=/^총?(?:\d{1,3}(?:,\d{3})+|\d+)건$/;
+function countOnly(text){
+ return countPattern.test(norm(text).replace(/^\((.+)\)$|^\[(.+)\]$/,'$1$2'));
+}
+function summaryCell(value){
+ // Strip optional counters independently of the full-cell label.
+ const v=norm(value).replace(/^[*※#:：\-=\[【]+|[*※#:：\-=\]】]+$/g,'');
+ if(v.startsWith('총')&&countOnly(v))return true;
+ const base=v.replace(/\(원\)$/,'').replace(/:?[\[(]?총?(?:\d{1,3}(?:,\d{3})+|\d+)건[\])]?$/,'').replace(/\(원\)$/,'');
+ if(/^(?:총?결제대금|총이용대금|결제금액총합|(?:0?[1-9]|1[0-2])월청구금액|당월결제금액|총승인금액|총(?:결제|이용|사용)금액)$/.test(base))return true;
+ if(/^(?:(?:당월|총)?(?:청구금액|결제예정금액)|총(?:\d+|\d{1,3}(?:,\d{3})+)건합계)$/.test(base))return true;
+ if(/^(?:당월|총)?(?:할부금|결제예정금액|이용대금(?:명세서)?|결제대금)(?:합계|소계|총계)(?:금액|액)?$/.test(base))return true;
+ return /^(?:(?:총|전체|카드|월별|일별|이용|사용|청구|결제|승인|국내|해외|일시불|할부|금액|내역|건수|\d{1,2}월)*(?:합계|소계|총계|누계|합산|총액)|total|subtotal|grandtotal)(?:금액|액)?$/.test(base);
+}
+function summaryLabel(row,schema){
+ const merchant=row[schema.name]||'';
+ if(!merchant)return row.find(summaryCell)||'';
+ if(summaryCell(merchant))return merchant;
+ if(countOnly(merchant)){
+   const i=schema.kind.find(j=>summaryCell(row[j]||''));
+   if(i!==undefined)return row[i]+' · '+merchant;
+ }
+ return '';
+}
+function paymentState(row,schema){
+ const value=i=>norm(row[i]||'').replace(/[（(](완료|승인|요청|실패|처리중|대기)[）)]$/,'$1');
+ const flags=schema.flags.map(value);
+ const states=[...schema.status.map(value),...flags];
+ if(flags.some(s=>/^(?:true|y|yes|1|예|o)$/.test(s)))return 'cancelled';
+ if(states.some(s=>/^(?:매출|승인|부분|거래|결제|전액)?(?:취소|환불|거절)(?:완료|승인)?$/.test(s)))return 'cancelled';
+ // Only legacy, explicitly supported fields can exclude a positive purchase.
+ const marked=s=>s&&!/^(?:0+|0+[-./]0+[-./]0+|false|no|n|x|아니오|아니요|없음|해당없음|정상|미취소|미환불|null|-+)$/.test(s);
+ if([...states,...schema.signals.map(value)].some(s=>marked(s)&&/취소|환불|cancel|refund/.test(s)))return 'review';
+ if([...flags,...schema.markers.map(value)].some(marked))return 'review';
+ return 'payment';
+}
+const aliases={
+ '올리브영':['oliveyoung','씨제이올리브영','cj올리브영'],'다이소':['daiso','아성다이소'],'이마트':['emart'],
+ 'Costco':['코스트코','코스트코코리아','costcowholesale','코스트코홀세일'],
+ '이마트트레이더스':['트레이더스','트레이더스홀세일클럽','이마트트레이더스홀세일클럽','emarttraders','emart트레이더스'],
+ '이마트 에브리데이':['이마트에브리데이','emarteveryday','emart에브리데이','이마트everyday'],
+ '노브랜드':['nobrand'],'롯데마트':['lottemart'],'홈플러스':['homeplus'],'홈플러스 익스프레스':['homeplusexpress'],
+ '교보문고':['kyobobook'],'파리바게뜨':['파리바게트','parisbaguette'],'할리스':['할리스커피','hollys','hollyscoffee'],
+ '스타벅스':['스타벅스코리아','에스씨케이컴퍼니','스타벅스커피코리아','starbucks','starbuckskorea'],
+ '투썸':['투썸플레이스','atwosomeplace','twosomeplace'],
+ '컴포즈커피':['컴포즈','composecoffee'],'메가커피':['메가엠지씨커피','메가mgc커피','megacoffee','메가엠지씨'],
+ '이디야':['이디야커피','ediyacoffee'],'더벤티':['theventi'],'빽다방':['paikscoffee'],
+ 'CU':['씨유','씨유편의점','cu편의점'],'GS25':['지에스25','지에스이십오','gs25편의점'],
+ '세븐일레븐':['7-eleven','7eleven'],'이마트24':['emart24','이마트이십사'],
+ '맘스터치':['momstouch'],'버거킹':['burgerking'],'교촌치킨':['교촌치킨주식회사'],
+ 'bhc':['비에이치씨','bhc치킨','비에이치씨치킨'],'BBQ':['비비큐치킨','비비큐','bbq치킨'],
+ '무신사':['musinsa','무신사스토어'],'쿠팡':['coupang'],'네이버 쇼핑':['navershopping']
+};
+const stores=new Set(['이마트 에브리데이','이마트트레이더스','롯데마트','홈플러스','노브랜드','Costco','롯데슈퍼','영풍문고','홈플러스 익스프레스','교보문고 핫트랙스','이마트 자연주의','이마트 와우샵','스타벅스 리저브','하나로마트','GS 더 프레시','미니스톱','모닝글로리','한살림','초록마을','자연드림','씨스페이스','테라로사','이성당','삼송빵집','노티드','매머드커피','매머드익스프레스','왓슨스','롭스','시코르','스타벅스','투썸','컴포즈커피','메가커피','이디야','더벤티','빽다방','성심당','뚜레쥬르','CU','GS25','세븐일레븐','이마트24','올리브영','다이소','이마트','교보문고','파리바게뜨','할리스','이케아','유니클로','무인양품','아트박스','폴바셋','설빙','블루보틀','디저트39','하삼동커피'].map(norm));
+const merchantKey=s=>norm(s).replace(/^(?:주식회사|\(주\)|유한회사|\(유\))|(?:주식회사|\(주\)|유한회사|\(유\))$/g,'');
+// Preserve a brand boundary before normalising a possible Latin branch name.
+function branchMatches(label,token,tail){
+ if(!/^[가-힣a-z0-9]{1,20}(?:점|매장|점dt|dt점?)$/.test(tail))return false;
+ if(/^(버거|피자|에브리데이|트레이더스|트레이더즈|에브리데|에브리데일리|트레이더|traders|everyday|몰|온라인몰|익스프레스|express)/.test(tail))return false;
+ if(/이츠|배달|상품권|페이|결제|대행|기프트|온라인|쇼핑|플러스|가맹점|마트|주유소|미용|헤어|뷰티|네일|세탁|부동산|약국|의원|치과|학원|공인중개|hair|salon|beauty|clinic|pay|gift/.test(tail))return false;
+ const raw=label.normalize('NFKC').toLowerCase().trim().replace(/^(?:주식회사|\(주\)|유한회사|\(유\))\s*/,'');
+ const separated=raw.startsWith(token)&&/^[\s(·_./:-]/.test(raw.slice(token.length));
+ // Do not read e.g. CUCKOO as a CU branch. Treat unclear compound names conservatively.
+ if(/^[a-z]/.test(tail)&&!separated)return false;
+ if((token==='cu'||token==='씨유')&&!separated&&/\s/.test(raw.slice(token.length)))return false;
+ return true;
+}
+function matcher(brands){
+ const lookup=new Map();
+ for(const [key,b] of brands){
+   for(const label of [b.name,...b.labels,...(aliases[b.name]||[])]){
+     const token=norm(label);
+     if(!lookup.has(token))lookup.set(token,new Set());
+     lookup.get(token).add(key);
+   }
+ }
+ return label=>{
+   const name=merchantKey(label);
+   if(brands.has(name))return {match:name,method:'상호'};
+   const keys=new Set(lookup.get(name)||[]);
+   const exact=keys.size>0;
+   // A longer catalog prefix owns the suffix, even when that brand is not a store.
+   // Never retry a shorter parent name after rejecting a more specific match.
+   let longest=0;
+   if(!exact)for(const token of lookup.keys())if(name.startsWith(token))longest=Math.max(longest,token.length);
+   if(!exact)for(const [token,targets] of lookup){
+     if(token.length!==longest||!name.startsWith(token))continue;
+     const tail=name.slice(token.length).replace(/^[-_./:]/,'').replace(/^\((.+)\)$/,'$1');
+     if(!branchMatches(label,token,tail))continue;
+     for(const k of targets)if(stores.has(k))keys.add(k);
+   }
+   if(!exact&&keys.size===1)return {match:'',method:'확인 필요',candidate:[...keys][0]};
+   return keys.size===1?{match:[...keys][0],method:'별칭'}:{match:'',method:''};
+ };
+}
+// Keep legal form, punctuation and branch boundaries when grouping manual decisions.
+const groupKey=s=>s.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+function applyMatch(rows,i,key,all){
+ const selected=groupKey(rows[i].name);let count=0;
+ for(const [j,row] of rows.entries()){
+   if(j!==i&&(!all||groupKey(row.name)!==selected))continue;
+   row.match=key;delete row.candidate;row.method=key?'직접 선택':'';count++;
+ }
+ return count;
+}
+function parseCSV(raw){
+ const lines=raw.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n');
+ const {i:start,sep}=locateHeader(lines);
+ const text=lines.slice(start).join('\n');
+ const rows=[];let row=[],v='',quoted=false,closed=false;
+ for(let i=0;i<=text.length;i++){
+   const c=text[i]??'\n';
+   if(quoted){
+     if(c!=='"')v+=c;
+     else if(text[i+1]==='"'){v+='"';i++}
+     else{quoted=false;closed=true}
+   }else if(c===sep||c==='\n'){
+     row.push(v.trim());v='';closed=false;
+     if(row.length>100)throw Error('열이 너무 많습니다.');
+     if(c==='\n'){if(row.some(Boolean))rows.push(row);row=[]}
+   }else if(c==='"'&&!v&&!closed)quoted=true;
+   else if(closed||c==='"')throw Error('CSV 따옴표 형식을 확인해 주세요.');
+   else v+=c;
+ }
+ if(quoted||!rows.length||rows.length>2101)throw Error('빈 파일, 닫히지 않은 따옴표 또는 2,000건 초과입니다.');
+ const head=rows.shift().map(headerKey);
+ const schema=statementSchema(head),{name,amount}=schema;
+ const items=[],excluded=[],review=[];let skipped=0,totals=0,cancelled=0;
+ // Collect potential counterparts in either order. Never deduct a pair.
+ const positives=new Map(), reversals=[];
+ rows.forEach((r,i)=>{
+   const label=summaryLabel(r,schema);
+   if(label){totals++;excluded.push((i+2+start)+'행 · '+label.slice(0,60));return}
+   if(r.length===head.length&&r.every((x,j)=>headerKey(x)===head[j]))return;
+   if(items.length+skipped>=2000)throw Error('2,000건을 초과했습니다.');
+   if(r.length!==head.length||!r[name]||r[name].length>100)throw Error((i+2+start)+'행의 열 수 또는 가맹점명을 확인하세요.');
+   let a=r[amount].replace(/^₩|원$/g,'').trim();
+   if(!/^-?(?:\d+|\d{1,3}(,\d{3})+)$/.test(a))throw Error((i+2+start)+'행은 원화 정수로 입력하세요. 쉼표 포함 금액은 따옴표로 묶어 주세요.');
+   let cost=Number(a.replaceAll(',',''));
+   if(!Number.isSafeInteger(cost)||Math.abs(cost)>1e11)throw Error((i+2+start)+'행의 금액이 너무 큽니다.');
+   const state=paymentState(r,schema);
+   const cancel=cost<0||state==='cancelled';
+   if(state==='review'&&cost>0)review.push(i+2+start);
+   const key=norm(r[name])+'|'+Math.abs(cost), line=i+2+start;
+   if(cancel)reversals.push({key,line});
+   else if(cost>0&&!positives.has(key))positives.set(key,line);
+   if(cost<=0||cancel){skipped++;if(cancel)cancelled++;return}
+   items.push({name:r[name],cost});
+ });
+ if(!items.length)throw Error('계산할 양수 결제 건이 없습니다.');
+ const pairs=reversals.filter(x=>positives.has(x.key)).map(x=>[positives.get(x.key),x.line]);
+ return {items,excluded,review,pairs,skipped,totals,cancelled,prelude:start};
+}
+function catalog(data){
+ const byName=new Map();
+ for(const cat of data.cats)for(const b of cat.brands){
+   const name=data.merges&&Object.hasOwn(data.merges,b.name)?data.merges[b.name]:b.name;
+   const key=norm(name);
+   if(!byName.has(key))byName.set(key,{name,labels:new Set(),refs:[]});
+   const item=byName.get(key);
+   item.labels.add(b.name);
+   item.refs.push({cat,rank:b.rank,slug:b.slug,id:b.id,sourceName:b.name});
+ }
+ for(const item of byName.values())item.refs.sort((a,b)=>a.rank-b.rank);
+ return byName;
+}
+function sumRows(items,brands,limit=10){
+ let total=0,hit=0,unknown=0,count=0;
+ for(const i of items){
+   total+=i.cost;
+   const brand=brands.get(i.match);
+   if(!brand)unknown+=i.cost;
+   else if(brand.refs.some(r=>r.rank<=limit)){hit+=i.cost;count++}
+ }
+ return {total,hit,unknown,count,ratio:total?Math.round(hit/total*1000)/10:0};
+}
+if(typeof module!=='undefined')module.exports={matcher,applyMatch,norm,parseCSV,catalog,sumRows};

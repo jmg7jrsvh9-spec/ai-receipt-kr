@@ -1,0 +1,265 @@
+const assert=require('node:assert/strict'),test=require('node:test'),fs=require('node:fs'),vm=require('node:vm');
+const html=fs.readFileSync('site/index.html','utf8');
+const bundle=html.split('<script>const data=')[1].split('const $=id=>')[0];
+const {live,sample,norm,parseCSV,catalog,sumRows,matcher,applyMatch}=vm.runInThisContext('(()=>{const data='+bundle+';return {live:data,sample,norm,parseCSV,catalog,sumRows,matcher,applyMatch}})()');
+const db=catalog(live),match=matcher(db),index=db,auto=match;
+function demo(){return parseCSV(sample).items.map(i=>({...i,...match(i.name)}))}
+test('배포 코드와 단일 HTML의 순위·로직 일치',()=>{
+ assert.equal(bundle,fs.readFileSync('../AIReceipt-0.3.6.html','utf8').split('<script>const data=')[1].split('const $=id=>')[0]);
+ assert.ok(bundle.includes(fs.readFileSync('logic.js','utf8')));
+});
+test('11만원 샘플과 수동 확인',()=>{
+ let rows=demo();
+ assert.deepEqual(sumRows(rows,db),{total:110000,hit:71200,count:5,unknown:38800,ratio:64.7});
+ rows[3].match=norm('컴포즈커피');
+ assert.equal(sumRows(rows,db).hit,78000);
+ assert.equal(sumRows(rows,db,3).hit,74000);
+});
+test('동일 브랜드가 두 분야에 있어도 결제별 한 번',()=>{
+ const b={name:'x',rank:1};const index=catalog({cats:[{brands:[b]},{brands:[b]}]});
+ assert.equal(sumRows([{match:'x',cost:5},{match:'x',cost:5}],index).hit,10);
+});
+test('UTF BOM, 따옴표, 콤마, 줄바꿈, 탭',()=>{
+ assert.equal(parseCSV('\ufeff가맹점명,금액\r\n"가, ""게""","1,200"').items[0].cost,1200);
+ assert.equal(parseCSV('merchant\tamount\nx\t5').items[0].name,'x');
+});
+test('취소 상태, 음수, 0원 건 제외',()=>{
+ assert.equal(parseCSV('가맹점,금액,상태\na,1,승인\na,-1,승인\na,0,승인\na,4,취소').skipped,3);
+});
+test('열 모호·금액 오류·과대 입력 차단',()=>{
+ for(const x of ['','금액,금액,가맹점\n1,2,a','가맹점,금액\na,"1,23"','가맹점,금액\na,5.4','가맹점,금액\na,3,4','가맹점,금액\n'+('a,1\n').repeat(2001)])assert.throws(()=>parseCSV(x));
+});
+test('알 수 없는 가게와 빈 상태',()=>{
+ assert.equal(sumRows([{cost:100,match:''}],db).unknown,100);
+ assert.equal(sumRows([],db).ratio,0);
+ assert.equal(db.has(norm('CU테스트')),false);
+});
+
+test('검수 예시 3개와 추가 합성 13개',()=>{
+ const cases=[
+ ['스타벅스코리아','스타벅스'],['씨유 역삼점','CU'],['투썸플레이스','투썸'],
+ ['(주)스타벅스커피코리아 강남역점','스타벅스'],['GS25 강남역점','GS25'],['세븐일레븐(홍대점)','세븐일레븐'],
+ ['주식회사 투썸플레이스','투썸'],['메가MGC커피 역삼점','메가커피'],['컴포즈커피 강남점','컴포즈커피'],
+ ['지에스이십오 잠실2호점','GS25'],['이디야커피','이디야'],['㈜쿠팡','쿠팡'],['할리스커피','할리스'],
+ ['교보문고 포항점','교보문고'],['무신사스토어','무신사'],['(주)에스씨케이컴퍼니','스타벅스']];
+ for(const [s,b] of cases)assert.equal((match(s).match||match(s).candidate),norm(b),s);
+});
+test('부분 일치 및 관련 서비스 오탐 억제',()=>{
+ for(const s of ['쿠팡이츠 강남점','쿠팡페이','쿠팡플레이','쿠팡물류센터','CUCKOO','씨유기프트점','무신사페이','스타벅스상품권','카카오페이','GS칼텍스','GS25마트점','스타벅스 근처','씨유결제대행'])assert.equal(match(s).match,'',s)
+});
+test('안내행·합계행·다중 헤더와 취소 경고 수',()=>{
+ const r=parseCSV('OO카드 고객님\n이용대금명세서\n날짜,가맹점명,이용금액(원),구분\n1,씨유 역삼점,"5,000",승인\n2,CU,3000,승인취소\n,합 계,5000,\n소계,,5000,\n총 합계 (2건),,5000,\n,합계마트,1000,승인');
+ assert.deepEqual([r.items.length,r.prelude,r.totals,r.skipped,r.cancelled],[2,2,3,1,1]);
+ assert.equal(r.items.reduce((a,b)=>a+b.cost,0),6000);
+});
+test('요약 행 단독 및 구분자 자동 판별',()=>{
+ const r=parseCSV('제목,테스트\n가맹점명\t이용금액\nCU\t5000\n합계\t5000\n소계\n총계\t5000\nTOTAL\t5000');
+ assert.equal(r.totals,4);assert.equal(r.items.length,1);
+ assert.throws(()=>parseCSV('가맹점명,금액\n합계,5000'));
+});
+test('한 건 선택·일괄 해제·다른 지점 분리',()=>{
+ const rows=['카페 역삼점','카페 역삼점','카페 홍대점'].map(name=>({name,cost:3000,match:''}));
+ assert.equal(applyMatch(rows,0,'cu',false),1);assert.equal(sumRows(rows,db).hit,3000);
+ assert.equal(applyMatch(rows,1,'gs25',true),2);assert.equal(sumRows(rows,db).hit,6000);
+ applyMatch(rows,1,'',true);assert.equal(sumRows(rows,db).hit,0);
+});
+test('외식 순위 미수록 및 배달 서비스 구분',()=>{
+ assert.ok(html.includes('외식 프랜차이즈 제외'));
+ assert.ok(!live.cats.some(c=>c.key==='services-restaurant-brands'));
+ for(const s of ['bhc','맘스터치','버거킹','BBQ','비에이치씨','비에이치씨 역삼점','비알코리아','네이버페이']){
+  assert.equal(match(s).match,'',s);assert.equal(match(s).candidate,undefined,s)
+ }
+ assert.equal(match('쿠팡이츠').match,'쿠팡이츠')
+});
+test('0.2.1 재검수 요약행 5종과 연결 합계',()=>{
+ const {items,totals}=parseCSV(fs.readFileSync('review021.csv','utf8'));
+ assert.equal(totals,5);assert.equal(items.length,3);
+ items.forEach(x=>Object.assign(x,match(x.name)));
+ assert.deepEqual(sumRows(items,db),{total:30000,hit:10000,count:2,unknown:20000,ratio:33.3});
+});
+test('0.2.1 합계 건수·원화 표기·유사 상호 보존',()=>{
+ const r=parseCSV('구분,가맹점명,금액\n,청구금액마트,1500\n,결제예정금액서점,2500\n총 12건 합계,,4000\n,결제 예정 금액(원),4000\n,"총 1,000건 합계",4000');
+ assert.equal(r.totals,3);assert.equal(r.items.length,2);
+});
+test('0.2.2 할부금·결제예정금액 요약행과 정상 상호 구분',()=>{
+ for(const label of ['할부금 합계','결제예정금액 합계','당월 할부금 합계(원)','총 결제 예정 금액 소계','할부금 합계 (3건)']){
+   const r=parseCSV('가맹점명,금액\nCU,5000\n'+label+',5000');
+   assert.equal(r.totals,1,label);assert.equal(r.items.length,1);
+   assert.equal(sumRows([{...r.items[0],match:'cu'}],db).ratio,100);
+ }
+ const r=parseCSV('구분,가맹점명,금액\n할부금 합계,,9000\n,할부금 합계상점,4000\n,결제예정금액 합계마트,5000');
+ assert.equal(r.totals,1);assert.equal(r.items.length,2);
+});
+test('0.2.2 비슷한 상호는 자동 연결하지 않음',()=>{
+ for(const name of ['씨유미용실 강남점','씨유 미용실 강남점','씨유미용실강남점','씨유헤어 역삼점','CU편의점 미용실점','CUCKOO 강남점','CUBE IFC몰점','CU Hair점','쿠팡이츠 역삼점'])assert.equal(match(name).match,'',name);
+});
+test('0.2.2 한영 혼합 지점명과 영문 지점명',()=>{
+ for(const label of ['스타벅스 강남R점','스타벅스강남R점','스타벅스(강남R점)','STARBUCKS Gangnam점','스타벅스 잠실DT점'])assert.equal(match(label).candidate,'스타벅스',label);
+ for(const label of ['CU IFC몰점','씨유 IFC몰점','ＣＵ（ＩＦＣ몰점）','CU-IFC몰점','CU 역삼점','CU역삼점'])assert.equal(match(label).candidate,'cu',label);
+});
+test('0.2.2 검수용 5행의 실제 결제 합계·상위 3위 및 10위',()=>{
+ const {items,totals}=parseCSV(fs.readFileSync('review022.csv','utf8'));
+ assert.equal(totals,2);items.forEach(x=>Object.assign(x,match(x.name)));
+ assert.equal(sumRows(items,db).hit,0);for(const [i,x] of items.entries())if(x.candidate)applyMatch(items,i,x.candidate,false);
+ assert.deepEqual(sumRows(items,db),{total:38000,hit:8000,unknown:30000,count:2,ratio:21.1});
+ assert.equal(sumRows(items,db,3).hit,3500);
+});
+test('독립 검수 반례는 확인 없이 집계하지 않는다',()=>{
+ for(const name of ['씨유안경점','CU 마사지 강남점','CU 휴대폰 강남점','씨유 분식 본점','스타벅스 앞 김밥점','성심당 안경점','bhc 동물병원점','버거킹 옆 꽃집 본점'])assert.equal(match(name).match,'',name)
+});
+test('대금 합계 6종을 제외하되 유사 상호 유지',()=>{
+ const labels=['이용대금 합계','총 이용대금','결제대금','12월 청구금액','당월 결제금액','총 승인금액'];
+ const a=parseCSV('가맹점,금액\n'+labels.map(s=>s+',500\n'+s+'마트,10').join('\n'));
+ assert.equal(a.excluded.length,6);assert.equal(a.items.length,6)
+});
+test('배포 538행과 원본 ID 505개를 503개 그룹으로 대조',()=>{
+ const all=live.cats.flatMap(c=>c.brands),name=t=>t.name==='Temu'?'테무':t.name==='메가엠지씨커피'?'메가커피':t.name;
+ assert.equal(new Set(all.map(t=>t.id)).size,505);assert.equal(index.size,503);
+ let n=0;
+ for(const c of live.cats)for(const r of c.brands){
+  const key=auto(r.name).match;assert.equal(key,norm(name(r)));
+  assert.ok(index.get(key).refs.some(t=>t.cat.key===c.key&&t.rank===r.rank&&t.slug===r.slug&&t.id===r.id));
+  for(const l of [3,10,Infinity])assert.equal(sumRows([{match:key,cost:100}],index,l).hit,all.some(t=>name(t)===name(r)&&t.rank<=l)?100:0);
+  n++;
+ }assert.equal(n,538);
+});
+test('실응답 8개 오인 후보와 서비스 분리',()=>{
+ for(const name of ['씨유안경점','CU 마사지 강남점','CU 휴대폰 강남점','씨유 분식 본점','스타벅스 앞 김밥점','성심당 안경점','bhc 동물병원점','버거킹 옆 꽃집 본점'])assert.equal(auto(name).match,'');
+ assert.equal(auto('쿠팡이츠').match,'쿠팡이츠');assert.equal(auto('쿠팡').match,'쿠팡');
+});
+test('한영 중복 상호 경계, 원본 보존과 일치액 중복 방지',()=>{
+ for(const [names,key,ranks] of [[['메가엠지씨커피','메가커피','메가MGC커피','MEGACOFFEE'],'메가커피',[3,11]],[['테무','TEMU','Temu','ｔｅｍｕ'],'테무',[10,40]]]){
+  assert.deepEqual(db.get(key).refs.map(r=>r.rank),ranks);
+  const rows=names.map(n=>({cost:100,...match(n)}));
+  assert.ok(rows.every(x=>x.match===key));
+  assert.equal(sumRows(rows,db,10).hit,400);
+  assert.equal(sumRows(rows,db,3).hit,key==='테무'?0:400);
+  assert.equal(sumRows(rows,db,Infinity).hit,400);
+ }
+});
+test('신규 지점은 확정 전 미합산, 같은 상호만 일괄 적용',()=>{
+ for(const [name,rank] of [['올리브영',1],['다이소',2],['이마트',1],['교보문고',47],['파리바게뜨',14],['할리스',21]]){
+  const rows=[' 강남점',' 강남점',' 홍대점'].map(x=>({name:name+x,cost:100,...match(name+x)}));
+  assert.ok(rows.every(r=>r.match===''&&r.candidate===name),name);
+  assert.equal(sumRows(rows,db,Infinity).hit,0);
+  assert.equal(applyMatch(rows,0,rows[0].candidate,true),2);
+  assert.equal(sumRows(rows,db,10).hit,rank<=10?200:0);
+  assert.equal(sumRows(rows,db,Infinity).hit,200);
+ }
+});
+test('유사 브랜드 지점 및 관련 서비스는 분리',()=>{
+ assert.equal(match('이마트24 강남점').candidate,'이마트24');
+ assert.equal(match('이마트 강남점').candidate,'이마트');
+ assert.equal(match('메가엠지씨커피 강남점').candidate,'메가커피');
+ for(const s of ['이마트몰','올리브영 앱','쿠팡이츠'])assert.equal(match(s).match,norm(s));
+ for(const s of ['TEMU몰','메가커피상품권','올리브영 강남점','파리바게트 강남점'])assert.equal(match(s).match,'');
+});
+test('이마트 계열과 신규 지점은 각각 실제 브랜드의 순위만 적용',()=>{
+ const cases=[['이마트 에브리데이 역삼점','이마트 에브리데이',11],['이마트트레이더스 하남점','이마트트레이더스',6],['트레이더스 하남점','이마트트레이더스',6],['이마트24 역삼점','이마트24',4],['이마트 강남점','이마트',1],['롯데마트 서울역점','롯데마트',2],['홈플러스 강남점','홈플러스',5],['노브랜드 역삼점','노브랜드',4],['코스트코 양재점','Costco',3],['롯데슈퍼 강남점','롯데슈퍼',17],['영풍문고 역삼점','영풍문고',26],['CJ올리브영 강남점','올리브영',1],['홈플러스 익스프레스 강남점','홈플러스 익스프레스',18]];
+ for(const [name,brand,rank] of cases){
+   const x={name,cost:100,...match(name)};
+   assert.equal(x.candidate,norm(brand),name);assert.equal(x.match,'');
+   assert.equal(sumRows([x],db,Infinity).hit,0);
+   applyMatch([x],0,x.candidate,false);
+   assert.equal(db.get(x.match).refs[0].rank,rank,name);
+   for(const l of [3,10,Infinity])assert.equal(sumRows([x],db,l).hit,rank<=l?100:0,name);
+ }
+ assert.equal(match('코스트코').match,'costco');
+});
+test('더 긴 상호가 거절되어도 모브랜드로 후퇴하지 않는다',()=>{
+ for(const s of ['이마트몰 역삼점','이마트 에브리데이 미용실점','이마트트레이더스 상품권점','이마트 트레이더즈 역삼점','노브랜드버거 강남점','다이소몰 강남점']){
+  assert.ok(!match(s).candidate&&!match(s).match,s);
+ }
+});
+test('매장형 5분야 전 행에 지점명을 추가해 다른 상호로 오제안하지 않는지 점검',()=>{
+ let n=0,ok=0;
+ for(const c of live.cats.filter(c=>c.key.startsWith('services-retail-')||c.key==='places-cafes'))for(const b of c.brands){
+   const x=match(b.name+' 역삼점');n++;
+   assert.equal(x.match,'',b.name);
+   if(x.candidate){assert.equal(x.candidate,match(b.name).match,b.name);ok++}
+ }
+ assert.equal(n,188);console.log('5개 분야 '+n+'행 · 올바른 후보 '+ok+' · 미확인 '+(n-ok));
+});
+test('review033 파일 31000원, 상위 3위 5000원·10위 20000원',()=>{
+ const a=parseCSV(fs.readFileSync('review033.csv','utf8'));
+ assert.equal(a.totals,1);
+ const rows=a.items.map(r=>({...r,...match(r.name)}));
+ assert.equal(sumRows(rows,db).hit,0);
+ rows.forEach((x,i)=>applyMatch(rows,i,x.candidate,false));
+ assert.deepEqual([3,10,Infinity].map(l=>sumRows(rows,db,l).hit),[5000,20000,31000]);
+});
+const labels034=['총 결제대금','총 이용대금 합계','결제금액 총합','총 2건','이용대금명세서 합계'];
+const fixture034=s=>fs.readFileSync('review034-'+s+'.csv','utf8');
+const result034=r=>sumRows(r.items.map(x=>({...x,...match(x.name)})),db);
+test('합계 표기 5종을 제외하고 총액과 비율을 유지',()=>{
+ for(const label of [...labels034,'총 12건','총 １，０００건','[총 결제대금(원)]']){
+  const r=parseCSV(fixture034('summary').replace('총 결제대금','"'+label+'"'));
+  assert.equal(r.totals,1,label);assert.equal(r.excluded.length,1);
+  assert.deepEqual(result034(r),{total:10000,hit:3000,unknown:7000,count:1,ratio:30});
+ }
+});
+test('유사 상호와 메모가 합계처럼 보이는 결제 보호',()=>{
+ for(const label of labels034){
+   const r=parseCSV('메모,가맹점명,이용금액\n'+label+',CU,3000\n,'+label+'마트,7000\n'+label+',,10000');
+   assert.equal(r.totals,1);assert.equal(result034(r).total,10000);
+ }
+});
+test('상태·거래상태·승인상태에서 승인취소 제외',()=>{
+ for(const key of ['상태','거래상태','승인상태','거래 상태']){
+  const r=parseCSV(fixture034('cancel').replace('거래상태',key));
+  assert.equal(r.cancelled,1);assert.equal(r.skipped,1);
+  assert.deepEqual(result034(r),{total:7000,hit:0,unknown:7000,count:0,ratio:0});
+ }
+});
+test('TSV 여러 상태 열, 취소와 합계 동시 처리',()=>{
+ const r=parseCSV('거래상태\t상태\t가맹점명\t금액\n승인 취소\t승인\tCU\t3000\n승인\t승인\t동네서점\t7000\n\t\t총 2건\t10000');
+ assert.deepEqual([r.totals,r.cancelled,r.items.length,result034(r).total],[1,1,1,7000]);
+});
+for(const key of ['columns','count','boolean','status']){
+ test('v0.3.5 원본 재현 '+key,()=>{
+  const r=parseCSV(fs.readFileSync('review035-'+key+'.csv','utf8')),s=result034(r);
+  const summary=['columns','count'].includes(key);
+  assert.deepEqual([s.total,s.hit,s.ratio,r.totals,r.cancelled,r.review.length],
+   summary?[10000,3000,30,1,0,0]:[7000,0,0,0,1,0]);
+ });
+}
+test('요약 행과 정상 메모·상호를 구분하고 열 순서와 TSV 허용',()=>{
+ const r=parseCSV('금액\t메모\t가맹점명\t거래구분\n3000\t합계\tCU\t승인\n7000\t\t합계마트\t승인\n10000\t\t(총 2건)\t합계');
+ assert.equal(r.totals,1);assert.equal(result034(r).ratio,30);
+ for(const x of ['총 이용대금 합계 (2건)마트','총 이용대금 합계점','2건','총 2건상회']){
+  assert.equal(parseCSV('메모,가맹점명,금액\n합계,'+x+',1000').items.length,1)
+ }
+});
+test('건수·원 단위·전각 괄호 조합',()=>{
+ for(const x of ['총 이용대금 합계 (총 ２건)','총 이용대금 합계 [2건]','이용대금명세서 합계 (2건)(원)','총 결제대금(원)(2건)','결제금액 총합（2건）','총 이용대금 합계 (1,234건)']){
+  const r=parseCSV('가맹점명,금액\nCU,3000\n"'+x+'",3000');assert.equal(r.totals,1,x)
+ }
+});
+test('취소 여부 전용 열만 불리언 처리',()=>{
+ const r=parseCSV('가맹점명,금액,취소 여부,거래상태,메모\nCU,3000,false,TRUE,취소\nGS25,4000,ＴＲＵＥ,승인,일반\n매장,5000,0,승인,TRUE');
+ assert.equal(result034(r).total,8000);assert.equal(r.cancelled,1)
+});
+test('취소 요청·실패·대기는 경고하고 완료된 취소만 제외',()=>{
+ for(const x of ['승인취소(요청)','승인취소 실패','취소(대기)','환불처리중']){
+  const r=parseCSV('가맹점명,금액,거래상태\nCU,3000,'+x+'\nGS25,4000,승인 취소（완료）');
+  assert.deepEqual(r.review,[2]);assert.equal(r.cancelled,1);assert.equal(result034(r).total,3000);
+ }
+});
+for(const [h,v] of [['상태','매입취소'],['상태','취소됨'],['상태','취소접수'],['결제상태','취소'],['매입상태','취소'],['취소일자','2026-12-30'],['취소여부','접수'],['환불일시','20261230'],['거래상태','환불보류'],['매입구분','부분환불접수'],['환불여부','Y']]){
+ test(h+' '+v+'는 경고 후 유지',()=>{
+ const r=parseCSV('상호,금액,'+h+'\nCU,3000,'+v+'\n동네서점,7000,');
+ assert.deepEqual(r.review,[2]);assert.equal(r.items.length,2);
+ });
+}
+test('자유 메모와 음성 표시',()=>{
+ assert.deepEqual(parseCSV('가맹점명,금액,취소일자,환불여부,메모\n환불마트,2000,-,N,취소').review,[]);
+});
+test('합계와 건수의 조합만 제거',()=>{
+ const r=parseCSV(fs.readFileSync('review036-date.csv','utf8'));
+ assert.equal(r.totals,1);assert.equal(r.items.reduce((a,b)=>a+b.cost,0),10000);
+ assert.equal(parseCSV('기타,상호,금액\n합계,2건,10000\n합계,합계마트,500\n일반,2건,300').items.length,2);
+});
+test('역순·중복 후보도 삭제 금지',()=>{
+ const r=parseCSV('상호,금액\nCU,-3000\nCU,3000\nCU,3000\nCU,-2500\nGS25,-3000');
+ assert.deepEqual(r.pairs,[[3,2]]);assert.equal(r.items.length,2);
+});
