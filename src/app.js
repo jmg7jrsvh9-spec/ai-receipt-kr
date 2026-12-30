@@ -178,11 +178,109 @@ async function syncQuestions(){
  drawStudy();
 }
 let attempts=0;
+let mapped=null,mainFinding=null;
+const methodText=[
+ 'AI 추천과의 어긋남은 이 서비스가 정의한 0~100점 지표예요. 높을수록 내 결제 비중이 큰 브랜드의 언급 빈도가 낮아요. 비추천, 품질이나 소비의 원인을 뜻하지 않아요.',
+ '브랜드별로 한 곳 이상이 그 브랜드를 언급하고, 모든 AI가 정상 응답한 질문만 써요. 같은 질문에서 여러 번 불러도 1회예요. 비교할 질문이 없거나 브랜드가 미확인이면 금액과 함께 제외해요.',
+ 'AI별 점수 = 100 × Σ[브랜드 결제액 ÷ 비교 가능 총액 × (1 − 해당 AI의 언급 질문 수 ÷ 해당 브랜드의 공통 질문 수)]. 전체는 AI별 점수의 동일 가중 평균이며 마지막에 소수 첫째 자리로 반올림해요.',
+ '첫 발견은 두 AI의 공통 응답만, 지도는 모든 AI의 공통 응답만 사용해 질문 수가 다를 수 있어요. 기준 주차와 표본이 바뀌면 점수도 달라져요. 점수를 낮추기 위한 소비는 권하지 않아요.'
+];
+function drawMap(study,top){
+ const host=$('atlas');host.replaceChildren();host.hidden=true;
+ mapped=null;mainFinding=null;
+ if(!study||locked())return;
+ const map=spendingMap(study);
+ if(!map){
+  host.hidden=false;host.append(node('strong','어긋남 점수 보류'),node('p','모든 AI가 답한 공통 질문과 연결되는 결제가 없어요. 점수에 0을 넣지 않았어요.'));return;
+ }
+ mapped=map;mainFinding=top;host.hidden=false;
+ const {models,rows,amount,total,questions,score}=map;
+ const palette=['#09756a','#c45326','#6750ac','#3167bc','#9b4477','#856612','#28794b','#aa3828','#505bab','#007b94','#755037','#516122'];
+ const sectors=new Map();
+ for(const r of rows){
+  const ref=brands.get(items[r.g.indices[0]].match).refs[0];
+  r.cat=ref.cat;
+  if(!sectors.has(r.cat.key))sectors.set(r.cat.key,{name:r.cat.name,key:r.cat.key,color:palette[sectors.size%palette.length],rows:[]});
+  sectors.get(r.cat.key).rows.push(r);
+ }
+ const parts=[...sectors.values()];
+ let active=0,chosen=rows[0];
+ const wheel=node('div','','wheel'),legend=node('div','','mapLegend'),panel=node('div','','mapPanel');
+ const hub=node('div','','hub');hub.append(node('small','전체'),node('b',String(score)),node('small','/ 100'));wheel.append(hub);
+ const sample=feed.week+' 시작 주 · AI '+models.length+'곳 · 공통 질문 '+questions+'개(중복 제외) · '+rows.length+'개 브랜드';
+ const method=node('details','','mapMath');method.append(node('summary','산식 · 표본 · 가중치 보기'),node('p',sample));
+ for(const t of methodText)method.append(node('p',t));
+ method.append(node('p','분야는 브랜드의 가장 높은 순위 기준으로 한 번만 배정해요. AI별 언급 금액은 한 번이라도 언급한 브랜드의 결제 합계이며 점수는 언급 빈도까지 반영해요.'));
+ for(const r of rows)method.append(node('p',r.g.name+' · '+won(r.g.cost)+' / '+won(amount)+' = '+point(100*r.weight)+'% · 공통 질문 '+r.common.length+'개'));
+ const short=n=>({'Google AI Overviews':'Google','Claude Haiku 5.5':'Claude','GPT-6 Luna':'GPT-6','Gemini 3.5 Flash-Lite':'Gemini','Naver AI Tab':'Naver Tab','Naver AI Briefing':'Naver Brief'}[n]||n);
+ const buttons=[];
+ models.forEach((m,i)=>{
+  const b=action('',()=>{active=i;select();panel.scrollIntoView({block:'nearest'})},'planet');
+  b.setAttribute('aria-label',m.name+' 어긋남 '+m.score+'점');
+  const angle=i*2*Math.PI/models.length;
+  b.style.left=50+34*Math.sin(angle)+'%';b.style.top=50-35*Math.cos(angle)+'%';
+  const stops=[];let start=0;
+  for(const part of parts)for(const r of part.rows){
+   const end=start+r.weight*100,ink=start+r.rates[i]*(end-start);
+   stops.push(part.color+' '+start+'% '+ink+'%','#deded4 '+ink+'% '+end+'%');start=end;
+  }
+  const disc=node('span','','disc');disc.style.background='conic-gradient('+stops.join(',')+')';
+  disc.append(node('b',String(m.score)));b.append(disc,node('span',short(m.name),'modelName'));
+  buttons.push(b);wheel.append(b);
+ });
+ function select(){
+  const model=models[active];
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));
+  legend.replaceChildren();panel.replaceChildren();
+  for(const part of parts){
+   const box=node('div','','mapGroup'),cost=part.rows.reduce((s,r)=>s+(r.counts[active]?r.g.cost:0),0);
+   box.style.setProperty('--tone',part.color);
+   box.append(source('c',part.key,part.name),node('small',won(cost)+' · '+point(cost/amount*100)+'%'));
+   const chips=node('div','','chips');
+   for(const r of part.rows){
+    const b=action(r.g.name+' '+r.counts[active]+'/'+r.common.length,()=>{
+     chosen=r;select();panel.scrollIntoView({block:'start'});
+    },'chip');
+    b.setAttribute('aria-pressed',String(chosen===r));chips.append(b);
+   }
+   box.append(chips);legend.append(box);
+  }
+  const r=chosen,g=r.g;
+  panel.append(node('strong',model.name+' · '+model.score+'점'),
+   node('p','언급 브랜드 결제 '+won(model.cost)+' · 비교액의 '+model.ratio+'%'),
+   node('h3',g.name+' · '+won(g.cost)),node('p',r.cat.name+' · 결제 비중 '+point(100*r.weight)+'%'),
+   node('strong',r.common.length+'개 중 '+r.counts[active]+'개 언급 ('+point(100*r.rates[active])+'%)'),
+   links(brands.get(items[g.indices[0]].match)));
+  const evidence=node('details','');
+  evidence.append(node('summary','근거 결제 '+g.indices.length+'건 · 질문 '+r.common.length+'개'));
+  for(const i of g.indices)evidence.append(action('#'+(i+1)+' '+items[i].name+' · '+won(items[i].cost)+' ›',()=>watch(i)));
+  for(const q of r.common)evidence.append(source('q',q.question.slug,(q.sources.includes(model.name)?'언급 · ':'미언급 · ')+q.question.text));
+  panel.append(evidence);
+ }
+ host.append(node('div','AI별 소비 지도','eyebrow'),node('h2','AI 추천과의 어긋남 '+score+'점'),
+  node('p',sample),node('p','비교 '+won(amount)+' / 전체 '+won(total)+' · 제외 '+won(total-amount)),
+  node('p','고리의 색은 분야, 구간 크기는 결제 비중이에요. 각 구간은 언급 비율만큼 색을 채워요. 회색은 미언급이며 비추천을 뜻하지 않아요.'),
+  wheel,node('p','AI를 누른 뒤 브랜드를 골라 보세요. 금액과 비율은 비교 가능한 결제 기준이에요.'),legend,panel);
+ select();
+ const drivers=node('div','','drivers');drivers.append(node('strong','어떤 결제가 점수를 바꿨을까?'));
+ if(rows.length===1)drivers.append(node('p',rows[0].g.name+' 한 곳이 비교액의 100%예요. 제외하면 점수를 낼 수 없어요.'));
+ else{
+  const sorted=rows.slice().sort((a,b)=>b.effect-a.effect);
+  for(const r of [sorted[0],sorted.at(-1)]){
+   const label=r.effect>0?'+'+r.effect:r.effect;
+   drivers.append(action(r.g.name+' · '+won(r.g.cost)+' · '+label+'점 ↗',()=>{chosen=r;select();panel.scrollIntoView({block:'start'})}));
+  }
+  drivers.append(node('p','해당 브랜드를 뺀 경우와 비교한 전체 점수 변화예요. 각 변화량을 더하지 마세요.'));
+ }
+ host.append(drivers,method,action('내 소비 지도 카드 만들기',()=>$('share').click(),'download'),action('다음 달 소비 결정하기 ↓',()=>$('decision').scrollIntoView()));
+}
+
 function drawHeadline(study){
  const hero=$('headline');hero.replaceChildren();
  if(!items.length)return;
  if(locked()){hero.append(node('h2','거래 검토 후 발견을 열어 보세요.'));return}
  const findings=study?contrasts(study):[],top=findings[0];
+ drawMap(study,top);
  const total=items.reduce((s,x)=>s+x.cost,0);
  function evidence(f){
   const {g,a,b,shared}=f;
@@ -199,14 +297,15 @@ function drawHeadline(study){
  }
  function show(f,box){
   const {g,a,b,x,y,shared,portion}=f;
-  box.append(node('div',g.name+'  /  전체 지출의 '+portion+'%','kicker'),node('h2',won(g.cost)),
-    node('strong',f.gap?'같은 질문에서 '+a+'의 언급이 '+f.gap+'개 더 많아요.':'비교한 AI의 언급 질문 수가 같아요.'));
+  box.append(node('div',g.name+' · '+won(g.cost)+' · 지출의 '+portion+'%','kicker'),
+    node('h2',shared.length+'개 질문에서 '+x+'번 vs '+y+'번'),
+    node('strong',a+'는 '+x+'개, '+b+'는 '+y+'개 질문에서 '+g.name+' 브랜드를 언급했어요.'),evidence(f));
   for(const [name,n] of [[a,x],[b,y]]){
    const row=node('div','','axis'),bar=node('i','');
    bar.style.width=n*100/shared.length+'%';
    row.append(node('span',name),node('b',n+' / '+shared.length),bar);box.append(row);
   }
-  box.append(node('p','관련 질문 '+shared.length+'개에서 차이가 가장 큰 두 AI예요. 소비 원인이나 품질을 뜻하지 않아요.'),evidence(f));
+  box.append(node('p','관련 질문 '+shared.length+'개에서 차이가 가장 큰 두 AI예요. 소비 원인이나 품질을 뜻하지 않아요.'));
  }
  hero.append(node('div','이번 결제에서 발견한 점','overline'));
  if(feed?.source==='stale'||data.source==='stale')hero.append(node('p','갱신 대기 · 마지막 정상 저장본 사용'));
@@ -225,7 +324,8 @@ function drawHeadline(study){
   hero.append(node('h2',won(s.hit)+' · '+s.ratio+'%'),node('strong','전체 '+won(total)+' 중 '+threshold()+' 브랜드에 쓴 금액'),
     node('p',feed?'두 AI를 비교할 만한 공통 응답이 없어요.':feedSummary()),action('근거 결제 확인 ↓',()=>$('rows').scrollIntoView()));
  }
- hero.append(action(demo?'내 결제로 시작하기 ↑':'다음 달 소비 결정하기 ↓',()=>demo?$('clear').click():$('decision').scrollIntoView(),'go'));
+ if(mapped)hero.append(action('소비 지도 · 어긋남 '+mapped.score+'점 ↓',()=>$('atlas').scrollIntoView({block:'start'}),'go'),action('공유 카드 미리보기',()=>$('share').click(),'quickShare'));
+ hero.append(action(demo?'내 결제로 시작하기 ↑':'다음 달 소비 결정하기 ↓',()=>demo?$('clear').click():$('decision').scrollIntoView(),mapped?'quickShare':'go'));
 }
 const goalKey='receipt.goal.v1';
 const dayKST=()=>new Date(Date.now()+32400000).toISOString().slice(0,10);
@@ -315,6 +415,7 @@ function drawDecision(saved=false){
 }
 
 function drawStudy(){
+ drawMap(null,null);
  const el=$('study');el.replaceChildren();el.hidden=!items.length;
  if(el.hidden)return;
  if(!feed){
@@ -703,18 +804,88 @@ $('format').onclick=()=>{
 };
 $('help').onclick=()=>{
  const b=pop('숫자를 읽는 방법');
+ b.append(node('strong','어긋남 점수와 소비 지도'),node('p',feedSummary()||'질문 조회 중'));
+ if(mapped)b.append(node('p','공통 질문 '+mapped.questions+'개 · '+mapped.rows.length+'개 브랜드 · 비교액 '+won(mapped.amount)));
+ for(const t of methodText)b.append(node('p',t));
  for(const s of [
  'GenRank.com 한국 지수의 '+data.cats.length+'개 분야에서 선택한 범위의 브랜드와 겹치는 금액을 전체 양수 결제액으로 나눕니다. 같은 결제는 한 번만 셉니다.',
  '가맹점명에서 띄어쓰기·가운뎃점·영문 대소문자를 정리한 뒤 기본 상호, 등록 별칭을 연결합니다. 지점명 추정은 확인 후 반영합니다. 잘못 연결된 상호는 직접 변경하거나 해제하세요. 미확인은 순위 밖이라는 뜻이 아닙니다.',
  '같은 브랜드로 묶인 이름은 해당 순위표에서 가장 높은 순위를 적용합니다. 두 표기의 원본 순위는 유지하고 같은 결제는 한 번만 더합니다.',
  '외식 프랜차이즈 분야는 이번 순위표에 없습니다. 음식 배달·밀키트 분야는 포함합니다. 미확인 결제도 전체 금액에는 들어갑니다.',
  '측정 주 '+data.week+' 시작 기준으로 과거 결제도 같은 순위와 비교합니다. AI가 구매에 영향을 주었는지는 알 수 없습니다. AI 추천 순위는 품질·판매 순위가 아닙니다.',
- '명세서는 브라우저 메모리에서만 처리합니다. 비교 기준을 저장하면 비율과 저장일, 공개 순위표가 남습니다. 별도로 비교 기록을 삭제할 수 있습니다. 원문 링크를 누르면 GenRank.com이 열립니다. 공유 이미지에는 비율과 비교 기준만 담습니다.'
+ '명세서는 브라우저 메모리에서만 처리합니다. 비교 기준을 저장하면 비율과 저장일, 공개 순위표가 남습니다. 별도로 비교 기록을 삭제할 수 있습니다. 원문 링크를 누르면 GenRank.com이 열립니다. 공유 카드는 기본적으로 상호와 금액을 숨깁니다. 소비 목표를 저장하면 기준 총액과 목표, 결정과 실행 여부도 브라우저에 남습니다.'
  ])b.append(node('p',s));
 };
+function paintCard(cv,d){
+ const c=cv.getContext('2d'),ink='#113f39',paper='#fbf6e9',mint='#a9f0c9',rust='#ba4526';
+ cv.width=1080;cv.height=1350;
+ function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+ function print(str,x,y,size,color=ink,max=940,align='left'){
+  c.fillStyle=color;c.textAlign=align;c.font='700 '+size+'px P,sans-serif';c.fillText(str,x,y,max);
+ }
+ rect(0,0,1080,1350,paper);rect(0,0,1080,470,ink);
+ print('AI 영수증   /   소비 지도'+(demo?'   ·   가상 예시':''),66,90,43,mint);
+ print('AI 추천과의 어긋남',66,176,58,paper);
+ print(d.score+'점',60,394,174,mint,610);
+ const x=836,y=290;
+ for(const [i,m] of d.models.entries()){
+  const a=2*Math.PI*i/d.models.length-Math.PI/2;
+  c.beginPath();c.arc(x+Math.cos(a)*119,y+Math.sin(a)*119,12+m.score*.42,0,Math.PI*2);c.fillStyle=i%2?'#ffad80':mint;c.fill();
+ }
+ const f=d.finding;
+ print(d.detail?d.detail.brand+' · '+won(d.detail.cost):'한 브랜드를 보는 두 AI의 차이',66,555,43,rust);
+ print(f.a+'   '+f.x+'개   /   '+f.b+'   '+f.y+'개',66,629,47);
+ print('관련 질문 '+f.n+'개 중 언급한 수 · 차이가 가장 큰 두 AI',66,684,30);
+ rect(66,725,948,2,ink);print('AI별 어긋남 점수  /  100',66,783,34);
+ const step=360/d.models.length;
+ d.models.forEach((m,i)=>{
+  const y=810+i*step;
+  print(m.name,66,y+30,Math.min(30,step*.6),ink,375);
+  rect(465,y+9,421,18,'#dedbd0');rect(465,y+9,421*m.score/100,18,i%2?rust:ink);
+  print(String(m.score),1010,y+30,32,ink,113,'right');
+ });
+ rect(66,1178,948,2,ink);
+ print(d.week+' 시작 주 · 점수 표본 '+d.questions+'문항 · 출처: GenRank.com',66,1232,29);
+ print('결제액 비중으로 가중한 미언급 비율입니다. 비추천을 뜻하지 않아요.',66,1288,27);
+}
+function showMapCard(){
+ const box=pop('내 소비 지도 공유'),cv=node('canvas',''),img=node('img','','cardImage'),label=node('label','','bulk'),check=node('input','');
+ const msg=node('p',''),save=node('a','PNG 저장','download'),share=action('이미지 공유',send,'nativeShare');
+ check.type='checkbox';check.autocomplete='off';label.append(check,node('span','핵심 브랜드명과 합산 금액도 표시'));
+ msg.setAttribute('role','status');
+ box.append(img,label,node('p','점수와 언급 횟수만 기본 공개해요. 저장이 안 되면 이미지를 길게 누르세요.'),save,share,msg);
+ let url;
+ function release(){if(url)URL.revokeObjectURL(url);url=null}
+ $('dialog').addEventListener('close',release,{once:true});
+ let file=null,seq=0;
+ function update(){
+  const id=++seq,d=cardData(mapped,mainFinding,feed.week,check.checked);
+  release();img.removeAttribute('src');file=null;share.disabled=true;save.removeAttribute('href');save.removeAttribute('download');
+  msg.textContent='이미지 준비 중…';paintCard(cv,d);
+  img.setAttribute('alt','AI 영수증 · 어긋남 '+d.score+'점 · '+(d.detail?d.detail.brand+' '+won(d.detail.cost):'상호·금액 숨김'));
+  cv.toBlob(blob=>{
+   if(id!==seq||!img.isConnected)return;
+   if(!blob){msg.textContent='이미지 생성 실패 · 창을 닫고 다시 시도하세요.';return}
+   img.src=cv.toDataURL('image/png');url=URL.createObjectURL(blob);save.href=url;save.download='AI-Receipt.png';
+   file=new File([blob],save.download,{type:'image/png'});share.disabled=false;
+   msg.textContent='PNG 1080 × 1350 · '+(d.detail?'브랜드와 금액 포함':'상호·금액 숨김');
+  },'image/png');
+ }
+ async function send(){
+  if(!file||locked())return;
+  const id=seq;share.disabled=true;
+  const result=await shareImage(navigator,file);
+  if(id!==seq)return;
+  msg.textContent=({unsupported:'이 브라우저는 파일 공유를 지원하지 않아요. PNG 저장 후 사진이나 파일 앱에서 공유하세요.',cancelled:'공유를 취소했어요.',failed:'공유 창을 열지 못했어요. PNG를 저장해 공유하세요.',sent:'기기 공유 메뉴로 전달했어요.'})[result];
+  share.disabled=false;
+ }
+ check.onchange=update;update();
+}
+
 $('share').onclick=()=>{
  if(locked())return;
- const box=pop('금액과 상호를 뺀 영수증'),cv=document.createElement('canvas');
+ if(mapped&&mainFinding){showMapCard();return}
+ const box=pop('순위 비율 공유'),cv=document.createElement('canvas');box.append(node('p','AI 공통 표본이 부족하거나 조회 중이라 순위 비율만 표시해요.'));
  cv.width=900;cv.height=930;const ctx=cv.getContext('2d');ctx.fillStyle='#faf7f0';ctx.fillRect(0,0,900,930);
  function print(t,y,size,font='P',color='#171717'){
   ctx.textAlign='center';ctx.fillStyle=color;ctx.font='700 '+size+'px '+font+', sans-serif';ctx.fillText(t,450,y,810);

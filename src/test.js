@@ -444,3 +444,68 @@ test('다음 달 결정 UI · 실행 기록 저장과 재표시, 목표 초과�
  nodes.find(n=>n.textContent==='실행하지 않음').onclick();
  assert.equal(JSON.parse(record).done,false);
 });
+const {spendingMap,cardData,shareImage}=require('./logic.js');
+function mapFixture(){
+ const groups=[
+  {name:'비공개상호',cost:75000,indices:[0,1],evidence:[
+   {question:{slug:'one'},ok:['A','B'],sources:['A']},
+   {question:{slug:'two'},ok:['A','B'],sources:['A','B']},
+   {question:{slug:'partial'},ok:['B'],sources:['B']}]},
+  {name:'비공개카페',cost:25000,indices:[2],evidence:[
+   {question:{slug:'one'},ok:['A','B'],sources:['B']}]},
+  {name:'미확인',cost:30000,indices:[3],evidence:[
+   {question:{slug:'failed'},ok:['B'],sources:['B']}]}
+ ];
+ return {total:160000,models:[{name:'A'},{name:'B'}],groups};
+}
+test('비교 금액 10만원에서 75:25 가중, 질문 중복·응답 누락·미확인 제외',()=>{
+ const m=spendingMap(mapFixture());
+ assert.equal(m.amount,100000);assert.equal(m.total-m.amount,60000);assert.equal(m.questions,2);
+ assert.deepEqual(m.models.map(x=>x.score),[25,37.5]);
+ assert.equal(m.score,31.3);assert.deepEqual(m.rows.map(r=>r.weight),[.75,.25]);
+ assert.deepEqual(m.models.map(x=>x.cost),[75000,100000]);
+ assert.deepEqual(m.models.map(x=>x.ratio),[75,100]);
+});
+test('결제 제외 민감도는 브랜드별로 재산정한 값과 일치',()=>{
+ const m=spendingMap(mapFixture());
+ assert.deepEqual(m.rows.map(r=>r.effect),[-18.8,6.3]);
+});
+test('점수 0점과 100점, 한 브랜드와 공통 질문 없음 구별',()=>{
+ const f=mapFixture();f.groups=f.groups.slice(1,2);
+ const m=spendingMap(f);assert.equal(m.score,50);assert.deepEqual(m.models.map(x=>x.score),[100,0]);
+ assert.equal(m.rows[0].effect,null);
+ f.groups[0].evidence[0].ok=['B'];assert.equal(spendingMap(f),null);
+ assert.equal(spendingMap({...f,groups:[]}),null);
+});
+test('금액 단위와 AI 열 순서를 바꿔도 전체 점수 유지',()=>{
+ const f=mapFixture(),m=spendingMap(f);f.models.reverse();
+ f.groups.forEach(g=>g.cost*=10);f.total*=10;
+ assert.equal(spendingMap(f).score,m.score);
+});
+test('다중 분야의 동일 ID와 반복 결제 연결 시 질문 및 금액 중복 합산 금지',()=>{
+ const panel={models:['A','B'],records:[{slug:'one',text:'text',ok:['A','B'],hits:[['a',['A']],['b',['B']]]}]};
+ const m=spendingMap(mentionStudy([{match:'k',cost:10},{match:'k',cost:11}],new Map([['k',{name:'K',refs:[{id:'a'},{id:'a'},{id:'b'}]}]]),panel));
+ assert.equal(m.amount,21);assert.equal(m.questions,1);assert.equal(m.score,0);
+ assert.deepEqual(m.rows[0].g.indices,[0,1]);
+});
+test('공유 카드 기본값에서 상호·금액·행·출처 질문 제거, 동의한 한 브랜드만 공개',()=>{
+ const f=mapFixture(),m=spendingMap(f),top=contrasts(f)[0];
+ const a=cardData(m,top,'2026-12-27');
+ assert.doesNotMatch(JSON.stringify(a),/비공개|75000|25000|indices|cost|slug|거래/);
+ assert.equal(a.finding.n,2);assert.equal(a.score,31.3);
+ const opt=cardData(m,top,'2026-12-27',true);
+ assert.deepEqual(opt.detail,{brand:'비공개상호',cost:75000});
+ assert.equal(cardData(m,top,'2026-12-27').detail,null);
+});
+test('공유 지원 시 원본 거래 문자열 없이 이미지 한 장만 공유 메뉴로 전달',async()=>{
+ const image={type:'image/png',name:'AI-Receipt.png'};let request;
+ assert.equal(await shareImage({canShare:()=>true,share:x=>{request=x}},image),'sent');
+ assert.deepEqual(request,{files:[image],title:'AI 영수증 · 소비 지도'});
+});
+test('파일 공유 미지원, 취소, 전달 실패를 구분',async()=>{
+ assert.equal(await shareImage({},{}),'unsupported');
+ assert.equal(await shareImage({canShare:()=>false,share:()=>assert.fail()},{}),'unsupported');
+ for(const name of ['AbortError','NotAllowedError']){
+  assert.equal(await shareImage({canShare:()=>true,share:()=>{throw {name}}},{}),name==='AbortError'?'cancelled':'failed');
+ }
+});

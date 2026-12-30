@@ -4,6 +4,14 @@
 
 [연결 상태 확인](https://ai-receipt-kr.daintycurlew64.chatgpt.site/api/genrank/status) · [완료 주차 선택](genrank.mjs#L39-L53) · [AI별 대조 알고리즘](src/logic.js#L293)
 
+## AI 소비 지도와 어긋남 점수
+
+[계산 코드](src/logic.js#L380) · [지도](src/app.js#L188) · [이미지 렌더링](src/app.js#L818)
+
+각 브랜드를 하나 이상의 AI가 언급하고 모든 AI가 응답한 관련 질문만 씁니다. 브랜드별로 (1 − 해당 AI의 언급 질문 수 ÷ 공통 질문 수)에 비교 가능한 결제액 중 브랜드 비중을 곱하고, 이를 더해 100배 합니다. 전체는 AI별 동일 가중 평균입니다. 반올림은 마지막에만 합니다. 문항이 없는 결제는 제외하고 표본이 비면 점수를 내지 않습니다. 결제 원인이나 품질 지표로 해석할 수 없습니다.
+
+지도에서 AI와 브랜드를 선택하면 근거 결제, 질문, 원문을 확인할 수 있습니다. 고리의 구간 길이는 결제액 비중이고 색이 채워진 길이는 언급 빈도를 반영합니다. 브랜드별 영향은 전체 점수에서 해당 브랜드를 제외한 재계산 점수를 뺀 값입니다. 공유용 PNG는 기본적으로 브랜드와 금액을 제외합니다. 직접 선택했을 때만 핵심 브랜드 한 곳과 합산 금액이 추가됩니다. 파일 전송은 사용자의 기기 공유 메뉴를 따릅니다.
+
 ## 실제 질문 수집과 월별 결정
 
 [질문 수집 상태](https://ai-receipt-kr.daintycurlew64.chatgpt.site/api/genrank/questions/status) · [서버](genrank.mjs#L128) · [공식 API](https://www.genrank.com/api/v2/docs.md) · [가상 결제](https://ai-receipt-kr.daintycurlew64.chatgpt.site/?example=1)

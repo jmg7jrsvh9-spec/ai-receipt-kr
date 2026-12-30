@@ -375,3 +375,49 @@ function checkGoal(goal,total,day){
  return {due:day.slice(0,7)>goal.day.slice(0,7),change,rate:Math.round(change*1000/goal.amount)/10,remaining:total-goal.target};
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{contrasts,makeGoal,checkGoal});
+
+// Brand-conditioned, amount-weighted non-mention index. All models use exactly
+// the same denominator. Unknown payments and unanswered cells are not zeros.
+const point=n=>Math.round(Math.max(0,Math.min(100,n))*10)/10;
+function spendingMap(study){
+ const names=study.models.map(m=>m.name);
+ if(names.length<2)return null;
+ const rows=[],questions=new Set();
+ for(const g of study.groups){
+  const common=g.evidence.filter(q=>names.every(n=>q.ok.includes(n)));
+  if(!common.length)continue;
+  common.forEach(q=>questions.add(q.question.slug));
+  const counts=names.map(n=>common.filter(q=>q.sources.includes(n)).length);
+  const rates=counts.map(x=>x/common.length);
+  rows.push({g,common,counts,rates,miss:100*(1-rates.reduce((a,b)=>a+b,0)/names.length)});
+ }
+ const amount=rows.reduce((t,r)=>t+r.g.cost,0);
+ if(!amount)return null;
+ for(const r of rows)r.weight=r.g.cost/amount;
+ const models=names.map((name,i)=>{
+  const match=rows.reduce((t,r)=>t+r.weight*r.rates[i],0);
+  const cost=rows.reduce((t,r)=>t+(r.counts[i]?r.g.cost:0),0);
+  return {name,score:point(100*(1-match)),cost,ratio:point(100*cost/amount)};
+ });
+ const raw=rows.reduce((t,r)=>t+r.weight*r.miss,0);
+ for(const r of rows){
+  // Signed change in the full score compared with the basket minus this brand.
+  const delta=rows.length===1?0:raw-(raw-r.weight*r.miss)/(1-r.weight);
+  r.effect=rows.length===1?null:Math.sign(delta)*Math.round(10*Math.abs(delta))/10;
+ }
+ return {amount,total:study.total,questions:questions.size,score:point(raw),models,rows};
+}
+// Only the opt-in field may contain the public brand and its aggregate amount.
+function cardData(map,top,week,show=false){
+ const finding=top?{a:top.a,b:top.b,x:top.x,y:top.y,n:top.shared.length}:null;
+ return {week,score:map.score,questions:map.questions,models:map.models.map(({name,score})=>({name,score})),
+  finding,detail:show&&top?{brand:top.g.name,cost:top.g.cost}:null};
+}
+async function shareImage(api,file){
+ const payload={files:[file],title:'AI 영수증 · 소비 지도'};
+ try{
+  if(!api.share||!api.canShare?.({files:[file]}))return 'unsupported';
+  await api.share(payload);return 'sent';
+ }catch(e){return e.name==='AbortError'?'cancelled':'failed'}
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{spendingMap,cardData,shareImage});
