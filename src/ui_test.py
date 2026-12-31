@@ -3,7 +3,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv('CHROME') or None,args=['--no-sandbox'])
- for filename,width in [('../AIReceipt-0.3.6.html',390),('site/index.html',1360),('../AIReceipt-0.3.6.html',320)]:
+ for filename,width in [('../AIReceipt-0.4.0.html',390),('site/index.html',1360),('../AIReceipt-0.4.0.html',320)]:
   tab=b.new_page(viewport=dict(width=width,height=940));err=[];external=[]
   tab.on('pageerror',lambda e:err.append(str(e)))
   tab.on('request',lambda r:external.append('network') if r.url.startswith('http') else None)
@@ -18,6 +18,7 @@ with sync_playwright() as p:
   tab.click('#analyze')
   assert tab.is_visible('#headline') and '오프라인' in tab.inner_text('#feedStatus')
   tab.goto(Path(filename).resolve().as_uri()+'?example=1')
+  tab.evaluate("document.querySelectorAll('.fold').forEach(d=>d.open=true)")
   assert result()=='78,000원' and '70.9%' in tab.inner_text('#compare')
   tab.wait_for_timeout(1000);tab.screenshot(path='/tmp/after%d.png'%width)
   tab.click('#compare button');assert result()=='71,200원'
@@ -111,7 +112,16 @@ with sync_playwright() as p:
   print('CSV 035 PASS',filename,width)
   assert not external and not err,(err,external)
   if filename.startswith('site'):
-   tab.click('details.cut summary');tab.locator('details a').first.click();tab.locator('a.ref').first.click()
-   assert '/b/' in tab.url
+   # The source checkout has a shell only. Point archive navigation at the rebuilt files.
+   root=Path(os.environ['RECEIPT_CLIENT']).resolve()
+   tab.goto((root/'index.html').as_uri())
+   tab.click('details.cut summary');tab.locator('details.cut a.ref').first.click()
+   assert '/c/' in tab.url
+   link=tab.locator('li a[href^="/b/"]').first
+   dest=link.get_attribute('href')
+   assert link.is_visible()
+   from urllib.parse import unquote
+   tab.goto((root/unquote(dest).strip('/')/'index.html').as_uri())
+   assert '/b/' in tab.url and tab.locator('a[href*="/ko-kr/e/"]').count()
   tab.close();print('PASS',width)
  b.close()

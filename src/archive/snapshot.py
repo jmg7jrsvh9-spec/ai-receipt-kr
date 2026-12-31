@@ -16,7 +16,7 @@ def clean(x):
     elif isinstance(x,list):
         for v in x:clean(v)
     elif isinstance(x,str):
-        check(not re.search(r'grk_|bearer\s|x-api-key|authorization[:=]|[?&](?:key|token)=',x,re.I),'credential marker')
+        check(not re.search(r'grk[_]|bearer\s|x-api-key|authorization[:=]|[?&](?:key|token)=',x,re.I),'credential marker')
 def read(path):
     raw=Path(path).read_bytes()
     check(hashlib.sha256(raw).hexdigest()==DIGEST,'unapproved input hash')

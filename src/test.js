@@ -5,7 +5,7 @@ const {live,sample,norm,parseCSV,catalog,sumRows,matcher,applyMatch}=vm.runInThi
 const db=catalog(live),match=matcher(db),index=db,auto=match;
 function demo(){return parseCSV(sample).items.map(i=>({...i,...match(i.name)}))}
 test('배포 코드와 단일 HTML의 순위·로직 일치',()=>{
- assert.equal(bundle,fs.readFileSync('../AIReceipt-0.3.6.html','utf8').split('<script>const data=')[1].split('const $=id=>')[0]);
+ assert.equal(bundle,fs.readFileSync('../AIReceipt-0.4.0.html','utf8').split('<script>const data=')[1].split('const $=id=>')[0]);
  assert.ok(bundle.includes(fs.readFileSync('logic.js','utf8')));
 });
 test('11만원 샘플과 수동 확인',()=>{
@@ -323,7 +323,7 @@ function oldPanel(cats){
  }
  return {models:[...models],records};
 }
-const fixture=oldPanel(JSON.parse(fs.readFileSync('fallback.json','utf8')).cats);
+const fixture=oldPanel(JSON.parse(fs.readFileSync('legacy-test.json','utf8')));
 const {mentionStudy,compareServices,reminder}=require('./logic.js');
 test('실제 보관 질문에서 서비스별 언급 금액과 공통 금액 재현',()=>{
  const s=mentionStudy(confirmed(),db,fixture);
@@ -500,7 +500,7 @@ test('공유 카드 기본값에서 상호·금액·행·출처 질문 제거, �
 test('공유 지원 시 원본 거래 문자열 없이 이미지 한 장만 공유 메뉴로 전달',async()=>{
  const image={type:'image/png',name:'AI-Receipt.png'};let request;
  assert.equal(await shareImage({canShare:()=>true,share:x=>{request=x}},image),'sent');
- assert.deepEqual(request,{files:[image],title:'AI 영수증 · 소비 지도'});
+ assert.deepEqual(request,{files:[image],title:'AI 영수증 · 소비 판독기'});
 });
 test('파일 공유 미지원, 취소, 전달 실패를 구분',async()=>{
  assert.equal(await shareImage({},{}),'unsupported');
@@ -508,4 +508,42 @@ test('파일 공유 미지원, 취소, 전달 실패를 구분',async()=>{
  for(const name of ['AbortError','NotAllowedError']){
   assert.equal(await shareImage({canShare:()=>true,share:()=>{throw {name}}},{}),name==='AbortError'?'cancelled':'failed');
  }
+});
+
+const p0=vm.runInThisContext('(()=>{const data='+bundle+';return {checkManualAmount,pivotal,reminder}})()');
+for(const n of [1,2,30])test('직접 입력 표시 행 '+n,()=>{
+ assert.throws(()=>p0.checkManualAmount('9999999999999999',n),new RegExp('^Error: '+n+'행의 금액이 너무 큽니다\\.'));
+ p0.checkManualAmount('1,000,000,000',n);
+});
+test('CSV 헤더는 실제 파일의 행 번호에 포함',()=>{
+ assert.throws(()=>parseCSV('가맹점명,이용금액\nCU,1000000001'),/2행의 금액이 너무 큽니다/);
+ assert.equal(parseCSV('가맹점명,이용금액\nCU,1000000000').items[0].cost,1e9);
+});
+test('한 브랜드 여러 결제에서 한 건만 제외하고 재계산',()=>{
+ const x=p0.pivotal({amount:100,rows:[{g:{indices:[0,1]},weight:.6,miss:80},{g:{indices:[2]},weight:.4,miss:20}]},[{cost:30},{cost:30},{cost:40}]);
+ assert.equal(x.i,2);assert.equal(x.delta,-24);
+});
+test('매월 첫날 09시 KST 및 반복 알림',()=>{
+ const text=p0.reminder('2027-01-01','t',new Date('2026-12-31'),true);
+ assert.match(text,/DTSTART:20270101T000000Z/);
+ assert.match(text,/RRULE:FREQ=MONTHLY;BYMONTHDAY=1/);assert.match(text,/TRIGGER:PT0S/);
+});
+for(const [issuer,h,row] of [
+ ['신한','이용일,가맹점명,이용금액','2026.12.01,CU,900'],
+ ['삼성','승인금액(원),이용하신곳,승인일','900,CU,20261201'],
+ ['현대','사용가맹점,이용일자,이용금액(원)','CU,2026/12/01,900'],
+ ['KB','승인일자,이용가맹점명(한글),승인금액','2026-12-01,CU,900'],
+ ['카카오뱅크','거래일시,거래내용,출금액(원)','2026-12-01 10:00:00,CU,900'],
+ ['토스','출금금액(원),거래처명,거래일','900,CU,20261201']
+])test(issuer+' 유사 합성 열 매핑',()=>{
+ const a=parseCSV(h+'\n'+row);assert.equal(a.items[0].name,'CU');assert.equal(a.items[0].cost,900)
+});
+test('2천 건과 초과 경계',()=>{
+ const raw='가맹점명,이용금액\n'+'CU,10\n'.repeat(2000);
+ assert.equal(parseCSV(raw).items.length,2000);assert.throws(()=>parseCSV(raw+'CU,10'),/2,000/);
+});
+test('12월 27일 제한 저장본은 편의점 전체 52개와 수록 20개를 구분',()=>{
+ const c=live.cats.find(c=>c.key==='services-retail-convenience');
+ assert.equal(c.total,52);assert.equal(c.brands.length,20);
+ assert.equal(live.cats.find(c=>c.key==='services-retail-variety').total,89);
 });

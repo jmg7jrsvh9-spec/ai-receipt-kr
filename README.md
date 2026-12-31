@@ -1,16 +1,45 @@
-# AI 영수증 · GenRank API v2
+# AI 영수증 v0.4.0 · GenRank API v2
+
+내 지출 × AI 사각지대 · A private Korean receipt reader for GenRank AI mentions.
+
+[바로 쓰기](https://ai-receipt-kr.daintycurlew64.chatgpt.site/) · [가상 명세서 체험](https://ai-receipt-kr.daintycurlew64.chatgpt.site/?example=1) · [시연 영상](https://ai-receipt-kr.daintycurlew64.chatgpt.site/demo-040.mp4) · [변경 기록](RELEASE.md) · [MIT](LICENSE)
+
+출처: [GenRank.com](https://www.genrank.com/ko-kr). MIT는 저작한 소스에 적용됩니다. 데이터와 브랜드, 서체는 별도 권리 및 이용 조건을 따릅니다. 공개 질문 표본으로 추천의 의도나 구매 원인을 추론할 수 없습니다.
+
+서버의 [주차 선택과 순위 요청](genrank.mjs#L9-L53), [분야별 질문 페이지 순회와 일괄 응답 조회](genrank.mjs#L179-L237)를 먼저 확인하세요. 공식 v2 경로는 /runs, /categories/{key}/rankings, /categories/{key}/questions, /questions/results 입니다. 결제 원문을 보낼 경로는 없습니다.
+
+## v0.4.0 재현
+
+src에서 실행합니다. 운영 환경의 공개 응답만 내려받습니다. 주차 변경 시 기존 경로와 질문의 일치 여부부터 검토하세요. 정적 자료실은 별도 빌드이고 홈 판독기는 요청 때 캐시 만료를 확인합니다. legacy-test.json은 과거 회귀 테스트 전용입니다.
+
+~~~sh
+python build.py
+node --test test.js ../genrank.test.mjs
+mkdir -p /tmp/receipt-cache
+url=https://ai-receipt-kr.daintycurlew64.chatgpt.site
+curl -fsS "$url/api/genrank" > /tmp/receipt-cache/genrank.json
+curl -fsS "$url/api/genrank/questions" > /tmp/receipt-cache/questions.json
+python rebuild.py /tmp/receipt-client /tmp/receipt-cache
+cp site/index.html /tmp/receipt-cache/
+cp -r fonts /tmp/receipt-cache/
+python audit.py /tmp/receipt-cache "$CHROME"
+RECEIPT_CLIENT=/tmp/receipt-client python ui_test.py
+~~~
+
+CHROME은 Chromium 실행 파일 경로입니다. 브라우저 테스트에는 Python Playwright가 필요합니다. 시연 영상은 2026-12-27 기준 가상 명세서에 맞춘 film.py와 Pillow, FFmpeg, Noto CJK를 사용합니다. 검증용 verify_archive.py는 공개 HTML과 재빌드된 자료실 및 OG 이미지가 있는 배포 폴더를 대조합니다.
+
 
 [실제 서버 호출 코드](genrank.mjs#L9-L16) · [브라우저 진입점](src/app.js#L2-L30) · [공개 프록시 응답](https://ai-receipt-kr.daintycurlew64.chatgpt.site/api/genrank) · [서비스](https://ai-receipt-kr.daintycurlew64.chatgpt.site/)
 
 [연결 상태 확인](https://ai-receipt-kr.daintycurlew64.chatgpt.site/api/genrank/status) · [완료 주차 선택](genrank.mjs#L39-L53) · [AI별 대조 알고리즘](src/logic.js#L293)
 
-## AI 소비 지도와 어긋남 점수
+## 소비 판독기와 어긋남 점수
 
-[계산 코드](src/logic.js#L380) · [지도](src/app.js#L188) · [이미지 렌더링](src/app.js#L818)
+[계산 코드](src/logic.js#L380) · [판독기](src/app.js#L188) · [이미지 렌더링](src/app.js#L818)
 
 각 브랜드를 하나 이상의 AI가 언급하고 모든 AI가 응답한 관련 질문만 씁니다. 브랜드별로 (1 − 해당 AI의 언급 질문 수 ÷ 공통 질문 수)에 비교 가능한 결제액 중 브랜드 비중을 곱하고, 이를 더해 100배 합니다. 전체는 AI별 동일 가중 평균입니다. 반올림은 마지막에만 합니다. 문항이 없는 결제는 제외하고 표본이 비면 점수를 내지 않습니다. 결제 원인이나 품질 지표로 해석할 수 없습니다.
 
-지도에서 AI와 브랜드를 선택하면 근거 결제, 질문, 원문을 확인할 수 있습니다. 고리의 구간 길이는 결제액 비중이고 색이 채워진 길이는 언급 빈도를 반영합니다. 브랜드별 영향은 전체 점수에서 해당 브랜드를 제외한 재계산 점수를 뺀 값입니다. 공유용 PNG는 기본적으로 브랜드와 금액을 제외합니다. 직접 선택했을 때만 핵심 브랜드 한 곳과 합산 금액이 추가됩니다. 파일 전송은 사용자의 기기 공유 메뉴를 따릅니다.
+판독기에서 AI와 브랜드를 선택하면 근거 결제, 질문, 원문을 확인할 수 있습니다. 고리의 구간 길이는 결제액 비중이고 색이 채워진 길이는 언급 빈도를 반영합니다. 브랜드별 영향은 전체 점수에서 해당 브랜드를 제외한 재계산 점수를 뺀 값입니다. 공유용 PNG는 기본적으로 브랜드와 금액을 제외합니다. 직접 선택했을 때만 핵심 브랜드 한 곳과 합산 금액이 추가됩니다. 파일 전송은 사용자의 기기 공유 메뉴를 따릅니다.
 
 ## 실제 질문 수집과 월별 결정
 
@@ -67,15 +96,15 @@ node verify-live.mjs          # 배포본 검증. 미등록 시 실패하며 캐
 
 첫 화면에서 가맹점명과 원화 금액을 입력하고 분석하세요. CSV도 지원합니다. AI 6곳의 막대를 열면 서비스별 결제와 질문 출처가 나옵니다. 새 발견에서는 두 서비스를 고르고 한쪽에서만 확인한 금액과 공통 금액을 구분할 수 있습니다. 개별 거래는 이 기기에서만 확인합니다.
 
-다음 달 비교 기준은 선택했을 때만 저장합니다. 캘린더 파일을 가져오면 선택한 날짜 오전 9시(한국 시간)에 알리도록 설정됩니다. 실제 알림은 앱 설정에 따릅니다. [모바일 폭 확인](https://ai-receipt-kr.daintycurlew64.chatgpt.site/source/mobile.html)
+다음 달 비교 기준은 선택했을 때만 저장합니다. 캘린더 파일을 가져오면 매월 1일 또는 지정한 하루 오전 9시(한국 시간)에 알리도록 설정됩니다. 실제 알림은 앱 설정에 따릅니다. [모바일 폭 확인](https://ai-receipt-kr.daintycurlew64.chatgpt.site/source/mobile.html)
 
-[웹에서 열기](https://ai-receipt-kr.daintycurlew64.chatgpt.site/) · [이전 버전 75초 시연](https://ai-receipt-kr.daintycurlew64.chatgpt.site/demo.mp4)
+[웹에서 열기](https://ai-receipt-kr.daintycurlew64.chatgpt.site/) · [v0.4.0 75초 시연](https://ai-receipt-kr.daintycurlew64.chatgpt.site/demo-040.mp4)
 
 ## 결과 읽기
 
 저장본은 GenRank.com 한국 2026-12-27 시작 주의 12개 분야, 538개 순위 행, 고유 ID 505개를 사용합니다. 외식 프랜차이즈는 범위 밖입니다. 추천 순위는 판매량이나 상품 품질을 나타내지 않습니다. 결제 내역은 브라우저에서 처리합니다. 취소 후보는 자동 상계하지 않습니다. 금액이 다르면 원본을 보존한 채 CSV 사본을 정리하고 다시 여세요.
 
-## 재현
+## 오프라인 재현
 
 저장소 루트의 HTML은 단독 실행 파일입니다. src/site는 비교 테스트용 홈 화면입니다. 상세 페이지를 포함한 서비스는 위 웹 링크를 이용하세요. 원본 API 응답과 인증정보는 배포하지 않습니다. 스냅샷이 없어도 아래 테스트를 실행할 수 있습니다.
 
@@ -93,3 +122,5 @@ Node.js 20 이상, Python 3.12 기준입니다. review036-pair.csv는 원승인�
 ## AI 도구 사용
 
 ChatGPT와 Codex로 제품 설계, 구현, 문구, 테스트 및 영상 생성 코드를 작성했습니다. Claude는 반례 중심으로 이전 버전을 검토했습니다. 실제 결제 내역은 생성형 AI에 보내지 않습니다. 순위 출처는 [GenRank.com](https://www.genrank.com/ko-kr)입니다. 포함된 글꼴의 라이선스는 src/fonts에 있습니다.
+
+기획 및 검수 체크리스트에는 Muse와 피키의 오더를 참고했습니다. 이번 버전의 독립 검수 결과를 의미하지 않습니다.

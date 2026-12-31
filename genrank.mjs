@@ -16,7 +16,7 @@ export async function fetchGenRank(key, env, fetch = globalThis.fetch, week = ''
   if (!response.ok) throw Error('upstream');
   const {meta, category, week_start, total, rankings} = await response.json();
   const safe = s => typeof s === 'string' && s.trim() && s.length <= 250 &&
-    !/grk_|bearer\s/i.test(s) && !s.includes(env.GENRANK_API_KEY);
+    !/grk[_]|bearer\s/i.test(s) && !s.includes(env.GENRANK_API_KEY);
   if ((week && week_start!==week) || typeof week_start!=='string' || meta?.is_demo || (meta?.language && meta.language !== 'ko') ||
       category?.key !== key || !safe(category.name_ko) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(week_start) || new Date(week_start).getUTCDay() !== 0 ||
@@ -135,7 +135,7 @@ export async function questionAPI(path,env,request){
   headers:{Authorization:'Bearer '+env.GENRANK_API_KEY,Accept:'application/json'}
  });
  if(!res.ok){
-  const e=Error('api');e.code=res.status;e.delay=Math.max(65,Number(res.headers.get('retry-after'))||0);
+  const e=Object.assign(Error('api'),{code:res.status,delay:Math.max(65,Number(res.headers.get('retry-after'))||0)});
   throw e;
  }
  const data=await res.json();
@@ -143,7 +143,7 @@ export async function questionAPI(path,env,request){
  return data;
 }
 function clean(s,env){
- if(typeof s!=='string'||!s.trim()||s.length>600||/grk_|bearer\s/i.test(s)||s.includes(env.GENRANK_API_KEY))throw Error('invalid');
+ if(typeof s!=='string'||!s.trim()||s.length>600||/grk[_]|bearer\s/i.test(s)||s.includes(env.GENRANK_API_KEY))throw Error('invalid');
  return s;
 }
 export function reduceAnswers(data,slugs,week,env){

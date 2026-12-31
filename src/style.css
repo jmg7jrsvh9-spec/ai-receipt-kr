@@ -244,3 +244,51 @@ main:not(.empty) :is(.returnTip,.dataSource){display:none}
 @media(max-width:360px){#headline .kicker{font-size:14px}#headline strong{font-size:16px}#atlas h2{font-size:21px}}
 
 .cardImage{display:block;width:auto;height:auto;max-width:100%;max-height:45dvh;margin:12px auto;-webkit-touch-callout:default}
+/* A single roll, with the controls outside the printable receipt. */
+main:not(.empty){width:min(588px,94%);padding:0}
+main:not(.empty) #study:not([hidden]){position:static;width:100%;max-height:none;overflow:visible;padding:12px 0;box-shadow:none}
+#study:after{display:none}
+.credit{display:block;color:#185b4f;font-size:14px;font-weight:700;padding:12px 0;min-height:44px}
+#try{width:100%;text-decoration:underline;color:#115647;min-height:44px}
+#receiptNav:not([hidden]){position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,542px);z-index:5;background:#143c35;color:white;display:grid;grid-template-columns:1fr 1.25fr 1.25fr;padding:5px 4px calc(5px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0}
+#receiptNav button{color:white;font-size:14px;min-height:46px;padding:2px}
+#receiptNav #quick{background:#bef7ce;color:#113f39;border-radius:10px}
+html{scroll-padding-bottom:88px}
+body{padding-bottom:76px}
+.fold{border-top:1px dashed #978e7e}
+.fold>summary{font-weight:700;padding:15px 0;color:#10483e}
+#headline .original{color:#126155;font-weight:bold;font-size:15px}
+#headline h2{font-size:clamp(27px,7vw,37px);line-height:1.16;margin:5px 0 12px}
+button,.original,summary,input:not([type=checkbox]),select,.download{min-height:44px}
+#loading:before{content:'';display:inline-block;width:12px;height:12px;border:2px solid;border-right-color:transparent;border-radius:100%;animation:spin 1s infinite linear}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#loading:before{animation:none}}
+#headline,#atlas,.fold,dialog{overflow-wrap:anywhere}
+#atlas{padding-block:14px}
+#atlas p,#headline p{margin:6px 0}
+#headline{padding:12px 0}
+#atlas .drivers{padding:10px 0}
+@media(max-width:440px){
+ article{padding-inline:15px}
+ header{padding-block:5px}
+ .lead{font-size:14px;margin:6px 0}
+ h1{margin:4px 0;font-size:27px}
+ #manualForm{margin-top:10px}
+}
+main{filter:none}
+#headline{padding:14px}
+#headline a.original,#headline .trail a{color:#b8f4da}
+#headline .quickShare,.mapGroup a.original,.sources a,.sourceLink,.dataSource a,.mapPanel a,.chip{display:inline-block;min-height:44px;min-width:44px;align-content:center}
+.planet{width:28.5%}
+.disc{width:80%}
+#headline .quickShare{display:none}
+#headline .quickShare:last-child{display:block}
+footer .credit{color:#bbebdc}
+#headline .trail button{color:#fff}
+#headline .trail[open] a.original{display:block}
+#headline a.original{padding:6px 0}
+#headline p{color:#e2f3ea}
+#try{font-size:15px}
+@media(max-width:360px){.planet .modelName{font-size:10px;padding-inline:0}}
+#headline .feedLink,.sampleLink{color:#ddf5ed;text-align:left;font-size:13px;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+.sampleLink{color:#10574b}

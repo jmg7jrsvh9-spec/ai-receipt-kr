@@ -5,9 +5,9 @@
 <!--META--><style>/*CSS*/</style></head><body>
 <header><b><svg aria-hidden="true" viewBox="0 0 24 28" width="21" height="25"><path fill="#eb543d" d="M1 0h22v28l-5-3-6 3-6-3-5 3Z"/><path stroke="#191918" stroke-width="2" d="M5 7h14M5 12h14M5 17h8"/></svg>AI 영수증</b><div class="row"><a class="sourceLink" target="_blank" rel="noreferrer" href="/source/">소스·검증</a><button disabled id="help">계산 방법 ↗</button></div></header>
 <p id="loading" role="status">한국 순위 12개 분야 확인 중… <button id="skipWait">저장본으로 먼저 열기</button></p><main class="empty"><div class="slot"></div><article>
-<div class="meta"><span>AI RECEIPT &nbsp; / &nbsp; KR</span><span id="type">PRIVATE</span></div>
-<h1>내가 자주 쓰는 곳,<br>어떤 AI가 놓칠까<span>?</span></h1>
-<p class="lead">가맹점과 금액을 넣으면 AI별 언급 차이와 내 소비 지도가 나와요.</p>
+<div class="meta"><span>감열지 소비 판독기</span><span id="type">PRIVATE</span></div>
+<a class="credit" href="https://www.genrank.com/ko-kr" target="_blank" rel="noreferrer">출처: GenRank.com</a><h1>내가 자주 쓰는 곳,<br>어떤 AI가 놓칠까<span>?</span></h1>
+<p class="lead">월말 명세서가 나온 날, 자주 결제한 곳이 AI 답변에 얼마나 등장했는지 확인하세요.</p>
 <form id="manualForm" autocomplete="off">
 <div id="fields"><div class="fields"><input placeholder="가맹점명" aria-label="가맹점명" maxlength="100"><input placeholder="금액 (원)" aria-label="금액 (원)" inputmode="numeric" maxlength="16"><button type="button" aria-label="이 결제 삭제">×</button></div></div>
 <div class="row"><button type="button" id="add">＋ 결제 추가</button><button type="button" id="reset" class="line">전체 지우기</button></div>
@@ -15,7 +15,7 @@
 <button id="analyze" disabled>내 결제 분석하기 →</button></form>
 <div id="upload"><button id="open" disabled>CSV로 분석</button><input type="file" hidden accept=".csv,.tsv,text/csv" id="file"><button id="format" class="line" disabled>CSV 형식</button></div>
 <p class="privacy">카드번호 없이 매장명과 금액만 입력하세요. 결제 내역은 기기 안에서만 처리해요.</p>
-<div id="returning" hidden></div>
+<button id="try" disabled>가상 명세서로 체험하기 ↗</button><div id="returning" hidden></div>
 <div class="returnTip"><strong>다음 달엔 뭐가 달라질까?</strong><p>분석 후 비교 기준을 저장하고 캘린더 알림을 추가하세요. 다음 달에 내 소비와 순위 중 무엇이 달라졌는지 보여드려요.</p></div>
 <p class="dataSource"><a target="_blank" rel="noreferrer" href="https://www.genrank.com/ko-kr">GenRank.com ↗</a> · <span class="edition"><!--WEEK--></span> · <span class="origin">순위 조회 중</span></p>
 <p id="feedStatus" role="status"></p><div id="compare" aria-live="polite" hidden></div>
@@ -27,31 +27,31 @@
 <div id="results" hidden>
 <section id="headline" tabindex="-1" aria-live="polite"></section>
 <section id="atlas" class="cut" hidden></section>
-<section id="decision" class="cut"></section><section class="cut"><div class="row"><strong id="kind">내 영수증</strong><div class="tog"><button id="top3" aria-pressed="false">상위 3</button><button id="top10" aria-pressed="true">상위 10</button><button id="topAll">수록분</button></div></div>
+<details class="fold"><summary>다음 달 소비 목표 · 실행 기록</summary><section id="decision" class="cut"></section></details><details class="fold"><summary>순위별로 내 영수증 다시 읽기</summary><section class="cut"><div class="row"><strong id="kind">내 영수증</strong><div class="tog"><button id="top3" aria-pressed="false">상위 3</button><button id="top10" aria-pressed="true">상위 10</button><button id="topAll">수록분</button></div></div>
 <p class="by"><a href="https://www.genrank.com/ko-kr" target="_blank" rel="noreferrer">GenRank.com ↗</a> · <span class="edition"><!--WEEK--></span> 시작 주 · <!--SCOPE--> · 상위 최대 50위 · <span class="origin">순위 조회 중</span></p><p id="scopeNote">외식 프랜차이즈 제외 · 음식 배달 및 밀키트 포함</p><div id="result" aria-live="polite"></div>
 <div class="meter"><div id="fill"></div></div>
 <div id="detail"></div><div id="notes" role="status"></div></section>
-<nav id="receiptNav" aria-label="분석 바로가기"><a href="#study">AI 비교</a><a href="#curve">순위</a><a href="#next">확인</a><a href="#period">다음 달 비교</a><a href="#rows">내역</a></nav>
-<section aria-label="AI별 비교" id="study" class="cut"></section>
-<section id="curve" class="cut"></section>
+</details><nav id="receiptNav" aria-label="영수증 보관"><button id="quick">공유</button><button id="saveGoal">목표 저장</button><button id="alarm">달력 알림</button></nav><details class="fold"><summary>AI별 판독 내역 · 근거 질문</summary>
+<section aria-label="AI별 판독" id="study" class="cut"></section>
+</details><details class="fold"><summary>순위 기준에 따라 바뀌는 결제</summary><section id="curve" class="cut"></section>
 <section id="finding" class="cut"></section>
 <section id="next" class="cut"><strong>다음에 확인할 결제</strong><p id="priority"></p><button id="review"></button></section>
-<section class="cut" id="period">
+</details><details class="fold"><summary>지난달과 대조 · 기준 저장</summary><section class="cut" id="period">
 <div class="row"><strong>월별 비교 · 저장과 알림</strong><small id="periodMode"></small></div>
 <div id="changes"></div><div id="controls"></div>
 <p id="savedNote" role="status"></p></section>
-<section class="cut"><div class="row"><strong>결제 내역</strong><span id="n"></span></div>
+</details><details class="fold"><summary>가맹점 연결 확인 · 수정</summary><section class="cut"><div class="row"><strong>결제 내역</strong><span id="n"></span></div>
 <p id="hint">상호를 누르면 연결한 브랜드를 바꿀 수 있어요.</p>
 <div id="rows"></div><button id="more" hidden>다음 30건 보기</button></section>
-<section class="cut"><div class="row"><strong>순위 근거</strong><small>측정 주 <span class="edition"><!--WEEK--></span></small></div>
+</details><details class="fold"><summary>출처와 수록 범위</summary><section class="cut"><div class="row"><strong>순위 근거</strong><small>측정 주 <span class="edition"><!--WEEK--></span></small></div>
 <p>분야별 수록 수 / 전체 순위 수 · 상품과 서비스 포함. 수록 범위 밖은 미확인으로 남아요.</p><p>동일 브랜드는 더 높은 순위로 한 번만 계산합니다.</p><p id="freshness"></p><div id="refs"></div>
 <p>출처: <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noreferrer">GenRank.com ↗</a> · <span class="origin">순위 조회 중</span></p>
 <p>AI 추천 순위는 품질·판매 순위가 아닙니다.</p></section>
-<p>공유 카드에서 상호와 금액은 기본으로 숨겨요. 거래 원문은 담지 않아요.</p><button id="share">결과 이미지 미리보기 ↓</button>
+</details><p>공유 카드에서 상호와 금액은 기본으로 숨겨요. 거래 원문은 담지 않아요.</p><button id="share">결과 이미지 미리보기 ↓</button>
 <button id="clear" class="line">열어 둔 내역 지우기</button>
 </div><div class="barcode"></div><div class="serial">GR &nbsp; / &nbsp; <span class="edition"><!--WEEK--></span> &nbsp; / &nbsp; KR</div>
 </article></main>
-<footer>AI RECEIPT &nbsp; × &nbsp; GenRank.com</footer>
+<footer><a href="https://ai-receipt-kr.daintycurlew64.chatgpt.site/demo-040.mp4" class="credit">75초 시연 영상</a><a class="credit" href="https://www.genrank.com/ko-kr" target="_blank" rel="noreferrer">출처: GenRank.com</a></footer>
 <dialog id="dialog"><div class="row"><strong id="title"></strong><button id="close" aria-label="닫기">×</button></div><div id="body"></div></dialog>
 <script>const data=/*DATA*/;const sample=/*SAMPLE*/;/*LOGIC*/
 /*APP*/</script></body></html>

@@ -1,7 +1,7 @@
 'use strict';
 const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[\s·]/g,'');
-const names=['가맹점명','가맹점','이용가맹점','이용가맹점명','사용처','상호명','상호','merchant','거래처','거래내용','받는분','이용하신가맹점','가맹점(이용처)','적요'];
-const amounts=['금액','이용금액','결제금액','사용금액','승인금액','amount','출금액','출금금액','찾으신금액','출금','거래금액','이용금액(krw)'];
+const names=['가맹점명','가맹점','이용가맹점','이용가맹점명','사용처','상호명','상호','merchant','거래처','거래내용','받는분','이용하신가맹점','가맹점(이용처)','적요','가맹점명(한글)','이용가맹점명(한글)','사용가맹점','이용하신곳','거래처명','거래적요'];
+const amounts=['금액','이용금액','결제금액','사용금액','승인금액','amount','출금액','출금금액','찾으신금액','출금','거래금액','이용금액(krw)','이용금액(원)','승인금액(원)','출금액(원)','거래금액(원)','출금금액(원)'];
 const headerKey=s=>norm(s).replace(/\(원\)$/,'');
 function locateHeader(lines){
  for(let i=0;i<Math.min(50,lines.length);i++){
@@ -175,7 +175,7 @@ function parseCSV(raw){
    let a=r[amount].replace(/^₩|원$/g,'').trim();
    if(!/^-?(?:\d+|\d{1,3}(,\d{3})+)$/.test(a))throw Error((i+2+start)+'행은 원화 정수로 입력하세요. 쉼표 포함 금액은 따옴표로 묶어 주세요.');
    let cost=Number(a.replaceAll(',',''));
-   if(!Number.isSafeInteger(cost)||Math.abs(cost)>1e11)throw Error((i+2+start)+'행의 금액이 너무 큽니다.');
+   if(!Number.isSafeInteger(cost)||Math.abs(cost)>1e9)throw Error((i+2+start)+'행의 금액이 너무 큽니다. 건당 최대 1,000,000,000원입니다.');
    const state=paymentState(r,schema);
    const cancel=cost<0||state==='cancelled';
    if(state==='review'&&cost>0)review.push(i+2+start);
@@ -332,7 +332,7 @@ function compareServices(study,first,second){
  return {...categories,delta:sum(categories.first)-sum(categories.second)};
 }
 // Generic, all-day calendar entry. No receipt data or tracking parameters.
-function reminder(date,uid,stamp){
+function reminder(date,uid,stamp,monthly=false){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^[-a-z0-9]+$/i.test(uid))throw Error('date');
  const d=new Date(date);
  if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==date)throw Error('date');
@@ -340,9 +340,9 @@ function reminder(date,uid,stamp){
  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AI Receipt//KR//KO','BEGIN:VEVENT',
   'UID:'+uid+'@ai-receipt-kr.daintycurlew64.chatgpt.site',
   'DTSTAMP:'+stamp.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',
-  'DTSTART;VALUE=DATE:'+fmt(d),'DTEND;VALUE=DATE:'+fmt(new Date(+d+86400000)),
+  ...(monthly?['DTSTART:'+fmt(d).slice(0,6)+'01T000000Z','DURATION:PT15M','RRULE:FREQ=MONTHLY;BYMONTHDAY=1']:['DTSTART;VALUE=DATE:'+fmt(d),'DTEND;VALUE=DATE:'+fmt(new Date(+d+86400000))]),
   'SUMMARY:AI 영수증 비교하기','URL:https://ai-receipt-kr.daintycurlew64.chatgpt.site/',
-  'DESCRIPTION:새 명세서와 지난번 기준을 비교하세요.','BEGIN:VALARM','ACTION:DISPLAY','TRIGGER;VALUE=DATE-TIME:'+fmt(d)+'T000000Z','DESCRIPTION:AI 영수증 비교하기','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
+  'DESCRIPTION:새 명세서와 지난번 기준을 비교하세요.','BEGIN:VALARM','ACTION:DISPLAY',monthly?'TRIGGER:PT0S':'TRIGGER;VALUE=DATE-TIME:'+fmt(d)+'T000000Z','DESCRIPTION:AI 영수증 비교하기','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{mentionStudy,compareServices,reminder});
 
@@ -389,7 +389,7 @@ function spendingMap(study){
   common.forEach(q=>questions.add(q.question.slug));
   const counts=names.map(n=>common.filter(q=>q.sources.includes(n)).length);
   const rates=counts.map(x=>x/common.length);
-  rows.push({g,common,counts,rates,miss:100*(1-rates.reduce((a,b)=>a+b,0)/names.length)});
+  rows.push({weight:0,effect:null,cat:null,g,common,counts,rates,miss:100*(1-rates.reduce((a,b)=>a+b,0)/names.length)});
  }
  const amount=rows.reduce((t,r)=>t+r.g.cost,0);
  if(!amount)return null;
@@ -414,10 +414,26 @@ function cardData(map,top,week,show=false){
   finding,detail:show&&top?{brand:top.g.name,cost:top.g.cost}:null};
 }
 async function shareImage(api,file){
- const payload={files:[file],title:'AI 영수증 · 소비 지도'};
+ const payload={files:[file],title:'AI 영수증 · 소비 판독기'};
  try{
   if(!api.share||!api.canShare?.({files:[file]}))return 'unsupported';
   await api.share(payload);return 'sent';
  }catch(e){return e.name==='AbortError'?'cancelled':'failed'}
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{spendingMap,cardData,shareImage});
+
+function checkManualAmount(value,row){
+ if(Number(value.replaceAll(',',''))>1e9)throw Error(row+'행의 금액이 너무 큽니다. 건당 최대 1,000,000,000원입니다.');
+}
+// Hold the observed question sets fixed. Reweight after omitting one payment.
+function pivotal(map,items){
+ let best=null;
+ const raw=map.rows.reduce((s,r)=>s+r.miss*r.weight,0);
+ for(const r of map.rows)for(const i of r.g.indices){
+  const cost=items[i].cost;
+  if(cost>=map.amount)continue;
+  const delta=(r.miss-raw)*cost/(map.amount-cost);
+  if(!best||Math.abs(delta)>Math.abs(best.delta))best={i,cost,delta,r};
+ }
+ return best;
+}

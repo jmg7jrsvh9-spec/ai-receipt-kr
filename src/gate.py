@@ -3,11 +3,12 @@ import os
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv('CHROME') or None,args=['--no-sandbox'])
- for f in ['../AIReceipt-0.3.6.html','site/index.html']:
+ for f in ['../AIReceipt-0.4.0.html','site/index.html']:
   for w,h in [(320,568),(390,844),(1360,768)]:
    t=b.new_page(viewport={'width':w,'height':h},has_touch=w<500)
    t.set_default_timeout(3500)
    t.goto(Path(f).resolve().as_uri())
+   t.evaluate("document.querySelectorAll('.fold').forEach(d=>d.open=true)")
    t.evaluate('document.fonts.ready')
    def upload(k,wait):
     t.set_input_files('#file','review036-'+k+'.csv')
